@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import type { Member, Plan, Trip } from '../data/types';
+import { emptyDeposits } from '../data/schema';
+import type { Deposits, Member, Plan, Trip } from '../data/types';
 import { newId } from '../lib/format';
 import { memberInUseMessage } from '../lib/split';
 import { useData } from '../state/DataContext';
@@ -16,12 +17,17 @@ interface TripFormProps {
 }
 
 /** Final member list, or an error message. */
-function checkMembers(members: Member[], previous: Member[], plans: Plan[]): { members: Member[] } | { error: string } {
+function checkMembers(
+  members: Member[],
+  previous: Member[],
+  plans: Plan[],
+  deposits: Deposits,
+): { members: Member[] } | { error: string } {
   const named = members.map((m) => ({ ...m, name: m.name.trim() })).filter((m) => m.name);
   // Clearing a name counts as removing that person.
   for (const old of previous) {
     if (named.some((m) => m.id === old.id)) continue;
-    const blocked = memberInUseMessage(old, plans);
+    const blocked = memberInUseMessage(old, plans, deposits);
     if (blocked) return { error: blocked };
   }
   const seen = new Set<string>();
@@ -50,6 +56,8 @@ export function TripForm({ trip, onClose, onSaved, focusMembers = false }: TripF
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const tripPlans = useMemo(() => (trip ? plans.filter((p) => p.tripId === trip.id) : []), [plans, trip]);
+  // Edited in the Deposits tab; kept as they are when the trip is saved here.
+  const deposits = trip?.deposits ?? emptyDeposits();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -62,6 +70,7 @@ export function TripForm({ trip, onClose, onSaved, focusMembers = false }: TripF
       memberDraft.trim() ? addMemberNames(members, memberDraft).members : members,
       trip?.members ?? [],
       tripPlans,
+      deposits,
     );
     if ('error' in checked) return setError(checked.error);
 
@@ -79,6 +88,7 @@ export function TripForm({ trip, onClose, onSaved, focusMembers = false }: TripF
       endDate: endDate || startDate,
       description: description.trim(),
       members: checked.members,
+      deposits,
       updatedBy: me,
       updatedAt: now,
     };
@@ -137,6 +147,7 @@ export function TripForm({ trip, onClose, onSaved, focusMembers = false }: TripF
           draft={memberDraft}
           onDraftChange={setMemberDraft}
           plans={tripPlans}
+          deposits={deposits}
           autoFocus={focusMembers}
         />
         <label className="field">

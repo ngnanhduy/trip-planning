@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 
-export type TripTab = 'plans' | 'money';
+export type TripTab = 'plans' | 'deposits' | 'money';
+const TABS: readonly string[] = ['plans', 'deposits', 'money'];
 export type Route = { name: 'home' } | { name: 'trip'; id: string; tab: TripTab };
 
 function parseHash(hash: string): Route {
   const match = /^#\/trip\/([^/?#]+)(?:\/([^/?#]+))?/.exec(hash);
   if (!match) return { name: 'home' };
-  return { name: 'trip', id: decodeURIComponent(match[1]), tab: match[2] === 'money' ? 'money' : 'plans' };
+  const tab = (TABS.includes(match[2]) ? match[2] : 'plans') as TripTab;
+  return { name: 'trip', id: decodeURIComponent(match[1]), tab };
 }
 
 /** Switching tabs within a trip keeps the scroll position; opening another page starts at the top. */
@@ -34,7 +36,7 @@ export function navigate(path: string): void {
 }
 
 export function tripPath(id: string, tab: TripTab = 'plans'): string {
-  return `#/trip/${encodeURIComponent(id)}${tab === 'money' ? '/money' : ''}`;
+  return `#/trip/${encodeURIComponent(id)}${tab === 'plans' ? '' : `/${tab}`}`;
 }
 
 /** Re-renders every `intervalMs`, for "synced 2 min ago" labels. */

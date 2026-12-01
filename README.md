@@ -15,6 +15,7 @@ Features:
 - Categories, Google Maps links, estimated cost per day and per trip
 - Photos on every plan (receipts, bills, bank QR codes) so settling up is easy. Phone photos are shrunk before upload.
 - **Split costs:** add the people on the trip, then mark who paid each plan and who shares it. The **Split costs** tab shows what each person pays for the trip, who owes whom, and the fewest payments to settle up, with a **Copy summary** button for the group chat.
+- **Deposits:** enter how much each person put into a group fund and who holds it, pay plans from the fund, and see who has to add money and who gets some back.
 - "Added by …" on every plan (each person sets their name once, no accounts needed)
 - Picks up other people's changes automatically (every 30 s) and has a share-link button
 - Works on phones, with light and dark mode
@@ -42,6 +43,8 @@ Pick one:
 
 - **From GitHub (recommended, redeploys on every push):** push this folder to a GitHub repo. In https://vercel.com/new, import the repo. Vercel detects **Vite**, so keep the defaults and click **Deploy**.
 - **From your computer (no GitHub needed):** in this folder, run `npx vercel` and follow the prompts (log in, create a project).
+
+**Production branch:** with GitHub, every push to the production branch updates the live site, and pushes to other branches become Preview deployments. This repo uses `develop` as its production branch. Vercel picks the repo's default branch when you import, and on GitHub that is `develop`. To check or change it, go to **Settings → Environments → Production → Branch Tracking**. Production environment variables are the ones `develop` deploys use.
 
 The first deployment shows "Couldn't load trips / No database is connected". That's expected; the next step fixes it.
 
@@ -102,16 +105,17 @@ Browser (React) ──▶ /api/data    (server/dataApi.ts)   ──▶ Supabase 
 
 - A plan's **cost is the total for the group**, not per person.
 - Each plan with a cost is split equally between the members ticked under **Split between**: everyone by default, including people added later. Leave someone out of a plan they skip.
-- **What each person pays** is their part of every plan with a cost, paid or not. **Settle up** uses only the plans that have a **Paid by**, and lists the fewest payments that make everyone even.
+- **What each person pays** is their part of every plan with a cost, paid or not. Without deposits, **Settle up** uses only the plans that have a **Paid by**, and lists the fewest payments that make everyone even.
+- **Deposits** (the Deposits tab): enter what each person put into the group fund, and who holds the money. A plan paid with that money uses **Paid by → Deposit fund**. Once there are deposits, everyone settles with the fund: *deposit + what they paid themselves − their share*. A positive result is money back from the fund; a negative one is what they still have to add. Plans not paid yet count as paid from the fund, so the numbers are the expected end result.
 - Amounts are rounded to whole đồng (or cents for currencies that have them) once per person, so the parts always add up to the total.
-- A member who paid for or shares a plan can't be removed until those plans are changed, so no money silently disappears. Renaming someone is fine: plans refer to members by id.
+- A member who paid for or shares a plan, has a deposit, or holds the money can't be removed until that is changed, so no money silently disappears. Renaming someone is fine: plans and deposits refer to members by id.
 
 Tables:
 
 | Table | Columns |
 |---|---|
-| `trips` | id, name, destination, start_date, end_date, description, members (JSON list of `{id, name}`), created_by, created_at, updated_by, updated_at |
-| `plans` | id, trip_id → trips.id, date, time, title, location, category, cost, paid_by (member id, empty = not paid yet), split_with (JSON list of member ids, empty = everyone), notes, images (JSON list of photo URLs), created_by, created_at, updated_by, updated_at |
+| `trips` | id, name, destination, start_date, end_date, description, members (JSON list of `{id, name}`), deposits (JSON `{holder, amounts: {memberId: amount}}`), created_by, created_at, updated_by, updated_at |
+| `plans` | id, trip_id → trips.id, date, time, title, location, category, cost, paid_by (member id, `@fund` = paid from the deposits, empty = not paid yet), split_with (JSON list of member ids, empty = everyone), notes, images (JSON list of photo URLs), created_by, created_at, updated_by, updated_at |
 
 New columns are added to existing tables automatically on the next request after a deploy.
 
@@ -169,8 +173,8 @@ src/
     apiBackend.ts               browser client for /api/data and /api/upload
     localBackend.ts             demo mode (localStorage)
   lib/images.ts                 shrinks photos in the browser before upload
-  lib/split.ts                  cost splitting: each person's share, balances, settle-up payments
+  lib/split.ts                  cost splitting: each person's share, deposits, balances, settle-up payments
   state/                        data sync (optimistic updates + polling), toasts, user name
-  components/                   UI: trip list, trip view, Split costs tab, forms, photo picker and viewer…
+  components/                   UI: trip list, trip view, Deposits and Split costs tabs, forms, photo picker and viewer…
 vite.config.ts                  also serves /api during `npm run dev`
 ```

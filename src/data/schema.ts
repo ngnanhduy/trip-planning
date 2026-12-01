@@ -1,7 +1,7 @@
 import { normalizeDate, normalizeTime } from '../lib/dates';
 import { parseCost } from '../lib/format';
 import { parseImageList, serializeImageList, type Row } from './tables';
-import { getCategory, type Member, type Plan, type Trip } from './types';
+import { getCategory, type Deposits, type Member, type Plan, type Trip } from './types';
 
 // Table/column definitions live in tables.ts so the server can share them.
 export * from './tables';
@@ -43,6 +43,33 @@ export function serializeMembers(members: Member[]): string {
   return members.length ? JSON.stringify(members.map(({ id, name }) => ({ id, name }))) : '';
 }
 
+export const emptyDeposits = (): Deposits => ({ holder: '', amounts: {} });
+
+/** Reads a deposits value: JSON {holder, amounts: {memberId: amount}}. Anything else counts as no deposits. */
+export function parseDeposits(value: string | undefined): Deposits {
+  const deposits = emptyDeposits();
+  try {
+    const parsed: unknown = JSON.parse(str(value) || '{}');
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return deposits;
+    const obj = parsed as Record<string, unknown>;
+    deposits.holder = str(obj.holder);
+    if (obj.amounts && typeof obj.amounts === 'object') {
+      for (const [id, raw] of Object.entries(obj.amounts as Record<string, unknown>)) {
+        const amount = typeof raw === 'number' ? raw : parseCost(str(raw));
+        if (amount != null && Number.isFinite(amount) && amount > 0) deposits.amounts[id] = amount;
+      }
+    }
+  } catch {
+    /* not JSON */
+  }
+  return deposits;
+}
+
+export function serializeDeposits(d: Deposits): string {
+  const amounts = Object.fromEntries(Object.entries(d.amounts).filter(([, v]) => v > 0));
+  return d.holder || Object.keys(amounts).length ? JSON.stringify({ holder: d.holder, amounts }) : '';
+}
+
 /** Reads a list of member ids: a JSON list, or ids/names separated by commas or new lines. */
 export function parseIdList(value: string | undefined): string[] {
   const v = str(value);
@@ -64,6 +91,7 @@ export function rowToTrip(r: Row): Trip {
     endDate: normalizeDate(str(r.endDate)),
     description: str(r.description),
     members: parseMembers(r.members),
+    deposits: parseDeposits(r.deposits),
     createdBy: str(r.createdBy),
     createdAt: str(r.createdAt),
     updatedBy: str(r.updatedBy),
@@ -80,6 +108,7 @@ export function tripToRow(t: Trip): Row {
     endDate: t.endDate,
     description: t.description,
     members: serializeMembers(t.members),
+    deposits: serializeDeposits(t.deposits),
     createdBy: t.createdBy,
     createdAt: t.createdAt,
     updatedBy: t.updatedBy,

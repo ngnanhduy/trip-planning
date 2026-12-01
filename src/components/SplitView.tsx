@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import type { Plan, Trip } from '../data/types';
+import type { Member, Plan, Trip } from '../data/types';
 import { daysInRange, diffDays, formatDay } from '../lib/dates';
 import { formatMoney } from '../lib/format';
-import { computeSplit, type SplitSummary } from '../lib/split';
+import { computeSplit, isFund, type FundSummary, type SplitSummary } from '../lib/split';
 import { useToast } from '../state/toast';
 import { Icon } from './Icon';
 import { MemberAvatar } from './MembersField';
@@ -24,17 +24,41 @@ function Balance({ value }: { value: number }) {
   return <span className="balance">even</span>;
 }
 
+const partyName = (m: Member, fund: FundSummary | null) =>
+  isFund(m) ? `Deposit fund${fund?.holder ? ` (${fund.holder.name})` : ''}` : m.name;
+
+/** "deposit ₫2,000,000 · paid ₫400,000" (parts that are zero are left out). */
+const contributions = (p: SplitSummary['people'][number], fund: FundSummary | null) =>
+  [fund ? (p.deposit ? `deposit ${formatMoney(p.deposit)}` : 'no deposit') : '', p.paid ? `paid ${formatMoney(p.paid)}` : '']
+    .filter(Boolean)
+    .join(' · ');
+
 /** Plain-text summary to paste into the group chat. */
 function summaryText(trip: Trip, s: SplitSummary, link: string): string {
-  const lines = [`💰 ${trip.name}: costs`, `Total ${formatMoney(s.total)} · ${people(s.people.length)}`, '', 'What each person pays:'];
+  const { fund } = s;
+  const lines = [`💰 ${trip.name}: costs`, `Total ${formatMoney(s.total)} · ${people(s.people.length)}`];
+  if (fund) {
+    lines.push(
+      `Deposits ${formatMoney(fund.collected)}${fund.holder ? ` (held by ${fund.holder.name})` : ''} · spent ${formatMoney(fund.spent)} · left ${formatMoney(fund.left)}`,
+    );
+  }
+  lines.push('', 'What each person pays:');
   for (const p of s.people) {
-    lines.push(`• ${p.member.name}: ${formatMoney(p.share)}${p.paid ? ` (paid ${formatMoney(p.paid)})` : ''}`);
+    const extra = contributions(p, fund);
+    lines.push(`• ${p.member.name}: ${formatMoney(p.share)}${extra ? ` (${extra})` : ''}`);
   }
   lines.push('', 'Settle up:');
-  if (s.paid === 0) lines.push('Nobody has paid for anything yet.');
+  if (!fund && s.paid === 0) lines.push('Nobody has paid for anything yet.');
   else if (s.transfers.length === 0) lines.push('Everyone is even.');
-  for (const t of s.transfers) lines.push(`• ${t.from.name} → ${t.to.name}: ${formatMoney(t.amount)}`);
-  if (s.unpaid !== 0) lines.push('', `Not paid yet: ${formatMoney(s.unpaid)} (${planCount(s.unpaidCount)})`);
+  for (const t of s.transfers) {
+    lines.push(`• ${partyName(t.from, fund)} → ${partyName(t.to, fund)}: ${formatMoney(t.amount)}`);
+  }
+  if (s.unpaid !== 0) {
+    lines.push(
+      '',
+      `Not paid yet: ${formatMoney(s.unpaid)} (${planCount(s.unpaidCount)})${fund ? ', counted as paid from the deposits' : ''}`,
+    );
+  }
   lines.push('', link);
   return lines.join('\n');
 }
@@ -60,7 +84,8 @@ async function copyText(text: string): Promise<boolean> {
 export function SplitView({ trip, plans, onEditMembers, onEditPlan }: SplitViewProps) {
   const toast = useToast();
   const { members } = trip;
-  const summary = useMemo(() => computeSplit(plans, members), [plans, members]);
+  const summary = useMemo(() => computeSplit(plans, members, trip.deposits), [plans, members, trip.deposits]);
+  const { fund } = summary;
   const tripDays = useMemo(() => new Set(daysInRange(trip.startDate, trip.endDate)), [trip.startDate, trip.endDate]);
 
   if (members.length === 0) {
@@ -122,6 +147,12 @@ export function SplitView({ trip, plans, onEditMembers, onEditPlan }: SplitViewP
           <span>Total costs</span>
           <strong>{formatMoney(summary.total)}</strong>
         </div>
+        {fund && (
+          <div>
+            <span>Deposits</span>
+            <strong>{formatMoney(fund.collected)}</strong>
+          </div>
+        )}
         <div>
           <span>Paid so far</span>
           <strong>{formatMoney(summary.paid)}</strong>
@@ -146,8 +177,8 @@ export function SplitView({ trip, plans, onEditMembers, onEditPlan }: SplitViewP
               <div className="person-main">
                 <strong>{p.member.name}</strong>
                 <span className="muted small">
-                  {p.paid ? `paid ${formatMoney(p.paid)}` : 'hasn’t paid for anything'}
-                  {summary.paid > 0 && (
+                  {contributions(p, fund) || 'hasn’t paid for anything'}
+                  {(fund || summary.paid > 0) && (
                     <>
                       {' · '}
                       <Balance value={p.balance} />
@@ -165,10 +196,14 @@ export function SplitView({ trip, plans, onEditMembers, onEditPlan }: SplitViewP
         <header className="card-head">
           <div>
             <h3>Settle up</h3>
-            <p className="muted small">The fewest payments to make everyone even, counting what's been paid so far.</p>
+            <p className="muted small">
+              {fund
+                ? `Everyone settles with the deposit fund${fund.holder ? `, held by ${fund.holder.name}` : ''}: deposit + what they paid − their share.`
+                : "The fewest payments to make everyone even, counting what's been paid so far."}
+            </p>
           </div>
         </header>
-        {summary.paid === 0 ? (
+        {!fund && summary.paid === 0 ? (
           <p className="card-empty">
             Nobody has paid for anything yet. When someone pays, edit that plan and choose <b>Paid by</b>.
           </p>
@@ -180,22 +215,27 @@ export function SplitView({ trip, plans, onEditMembers, onEditPlan }: SplitViewP
               <li key={`${t.from.id}-${t.to.id}`} className="transfer">
                 <span className="transfer-who">
                   <MemberAvatar member={t.from} size={24} />
-                  <b>{t.from.name}</b>
+                  <b>{partyName(t.from, fund)}</b>
                   <span className="transfer-arrow" aria-label="pays">
                     →
                   </span>
                   <MemberAvatar member={t.to} size={24} />
-                  <b>{t.to.name}</b>
+                  <b>{partyName(t.to, fund)}</b>
                 </span>
                 <strong className="transfer-amount">{formatMoney(t.amount)}</strong>
               </li>
             ))}
           </ul>
         )}
-        {summary.paid !== 0 && summary.unpaid !== 0 && (
+        {summary.unpaid !== 0 && (fund || summary.paid !== 0) && (
           <p className="muted small card-note">
-            {formatMoney(summary.unpaid)} ({planCount(summary.unpaidCount)}) isn't paid yet, so it's not in this list.
+            {fund
+              ? `Includes ${formatMoney(summary.unpaid)} (${planCount(summary.unpaidCount)}) not paid yet, counted as paid from the deposits.`
+              : `${formatMoney(summary.unpaid)} (${planCount(summary.unpaidCount)}) isn't paid yet, so it's not in this list.`}
           </p>
+        )}
+        {fund && !fund.holder && (
+          <p className="muted small card-note">Choose who holds the money in the Deposits tab.</p>
         )}
       </section>
 
@@ -223,7 +263,7 @@ export function SplitView({ trip, plans, onEditMembers, onEditPlan }: SplitViewP
                     <span className="expense-meta">
                       {e.payer ? (
                         <span className="expense-paid">
-                          <Icon name="check" size={13} /> {e.payer.name} paid
+                          <Icon name="check" size={13} /> {isFund(e.payer) ? 'Paid from deposits' : `${e.payer.name} paid`}
                         </span>
                       ) : (
                         <span className="expense-unpaid">Not paid yet</span>

@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { MAX_MEMBERS, type Member, type Plan } from '../data/types';
+import { FUND_ID, MAX_MEMBERS, type Deposits, type Member, type Plan } from '../data/types';
 import { newId } from '../lib/format';
 import { memberColor, memberInUseMessage } from '../lib/split';
 import { Icon } from './Icon';
@@ -36,7 +36,7 @@ export function MemberAvatar({ member, size = 26 }: { member: Member; size?: num
       style={{ '--c': memberColor(member.id), '--size': `${size}px` } as CSSProperties}
       aria-hidden="true"
     >
-      {Array.from(member.name.trim())[0]?.toLocaleUpperCase() ?? '?'}
+      {member.id === FUND_ID ? '💰' : (Array.from(member.name.trim())[0]?.toLocaleUpperCase() ?? '?')}
     </span>
   );
 }
@@ -47,12 +47,13 @@ interface MembersFieldProps {
   /** Text typed in the "add" box but not added yet (the form adds it when saving). */
   draft: string;
   onDraftChange: (draft: string) => void;
-  /** The trip's plans: members who paid for or share a plan can't be removed. */
+  /** The trip's plans and deposits: members who paid for or share a plan, or have a deposit, can't be removed. */
   plans: Plan[];
+  deposits?: Deposits;
   autoFocus?: boolean;
 }
 
-export function MembersField({ members, onChange, draft, onDraftChange, plans, autoFocus }: MembersFieldProps) {
+export function MembersField({ members, onChange, draft, onDraftChange, plans, deposits, autoFocus }: MembersFieldProps) {
   const [notice, setNotice] = useState<string | null>(null);
 
   function add() {
@@ -75,7 +76,7 @@ export function MembersField({ members, onChange, draft, onDraftChange, plans, a
   }
 
   function remove(member: Member) {
-    const blocked = memberInUseMessage(member, plans);
+    const blocked = memberInUseMessage(member, plans, deposits);
     setNotice(blocked);
     if (!blocked) onChange(members.filter((m) => m.id !== member.id));
   }

@@ -9,6 +9,7 @@ import { useToast } from '../state/toast';
 import { Icon } from './Icon';
 import { PlanCard } from './PlanCard';
 import { PlanForm } from './PlanForm';
+import { DepositsView } from './DepositsView';
 import { SplitView } from './SplitView';
 import { TripForm } from './TripForm';
 import { coverFor } from './TripList';
@@ -166,12 +167,17 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
         <a href={tripPath(trip.id)} className="tab" aria-current={tab === 'plans' ? 'page' : undefined}>
           <Icon name="calendar" size={16} /> Plans
         </a>
+        <a href={tripPath(trip.id, 'deposits')} className="tab" aria-current={tab === 'deposits' ? 'page' : undefined}>
+          <Icon name="wallet" size={16} /> Deposits
+        </a>
         <a href={tripPath(trip.id, 'money')} className="tab" aria-current={tab === 'money' ? 'page' : undefined}>
           <Icon name="split" size={16} /> Split costs
         </a>
       </nav>
 
-      {tab === 'money' ? (
+      {tab === 'deposits' ? (
+        <DepositsView trip={trip} plans={tripPlans} onEditMembers={() => setEditingTrip('members')} />
+      ) : tab === 'money' ? (
         <SplitView
           trip={trip}
           plans={tripPlans}

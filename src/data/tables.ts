@@ -3,7 +3,7 @@
  * Keep this file free of browser-only imports.
  */
 export const TABLES = {
-  Trips: ['id', 'name', 'destination', 'startDate', 'endDate', 'description', 'members', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'],
+  Trips: ['id', 'name', 'destination', 'startDate', 'endDate', 'description', 'members', 'deposits', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'],
   Plans: ['id', 'tripId', 'date', 'time', 'title', 'location', 'category', 'cost', 'paidBy', 'splitWith', 'notes', 'images', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'],
 } as const;
 

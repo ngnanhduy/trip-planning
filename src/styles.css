@@ -876,8 +876,76 @@ textarea {
 }
 .money-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: 10px;
+}
+.card .money-stats > div {
+  background: var(--bg);
+}
+.deposit-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.deposit-row {
+  display: grid;
+  grid-template-columns: auto 1fr minmax(140px, 220px);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.deposit-row:first-child {
+  border-top: none;
+}
+.deposit-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.deposit-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.deposit-amount input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.deposit-amount input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.deposit-amount input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.deposit-amount small {
+  font-size: 0.78rem;
+}
+.deposit-bad {
+  color: var(--danger);
+}
+.deposit-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 10px 0 0;
+  border-top: 2px solid var(--border);
+}
+.deposit-total strong {
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
 }
 .money-stats > div {
   display: flex;
@@ -1337,10 +1405,18 @@ textarea {
     display: inline;
   }
   .money-stats {
+    grid-auto-flow: row;
     grid-template-columns: 1fr 1fr;
   }
-  .money-stats > div:first-child {
+  /* with an odd number of tiles, the first one takes the whole row */
+  .money-stats > div:first-child:nth-last-child(odd) {
     grid-column: span 2;
+  }
+  .deposit-row {
+    grid-template-columns: auto 1fr minmax(120px, 45%);
+  }
+  .deposit-settings {
+    grid-template-columns: 1fr;
   }
   .card {
     padding: 14px;

@@ -1,7 +1,7 @@
 import { useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { config } from '../config';
 import { backend } from '../data';
-import { CATEGORIES, type CategoryId, type Plan, type Trip } from '../data/types';
+import { CATEGORIES, FUND_ID, type CategoryId, type Plan, type Trip } from '../data/types';
 import { daysInRange, diffDays, formatDay } from '../lib/dates';
 import { formatMoney, newId, parseCost } from '../lib/format';
 import { resolvePlanSplit } from '../lib/split';
@@ -39,8 +39,11 @@ export function PlanForm({ trip, plan, defaultDate, onClose }: PlanFormProps) {
   // Money: who paid, and who shares the cost (null = everyone on the trip).
   const members = trip.members;
   const [paidBy, setPaidBy] = useState(() =>
-    plan?.paidBy && members.some((m) => m.id === plan.paidBy) ? plan.paidBy : '',
+    plan?.paidBy && (plan.paidBy === FUND_ID || members.some((m) => m.id === plan.paidBy)) ? plan.paidBy : '',
   );
+  // "Paid from the deposits" is offered once someone has deposited money (or the plan already uses it).
+  const hasFund = Object.values(trip.deposits.amounts).some((v) => v > 0) || plan?.paidBy === FUND_ID;
+  const fundHolder = members.find((m) => m.id === trip.deposits.holder);
   const [split, setSplit] = useState<string[] | null>(() => {
     const { everyone, participants } = plan ? resolvePlanSplit(plan, members) : { everyone: true, participants: [] };
     return everyone ? null : participants.map((m) => m.id);
@@ -191,6 +194,11 @@ export function PlanForm({ trip, plan, defaultDate, onClose }: PlanFormProps) {
               <span>Paid by</span>
               <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
                 <option value="">Nobody yet</option>
+                {hasFund && (
+                  <option value={FUND_ID}>
+                    💰 Deposit fund{fundHolder ? ` (held by ${fundHolder.name})` : ''}
+                  </option>
+                )}
                 {members.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}

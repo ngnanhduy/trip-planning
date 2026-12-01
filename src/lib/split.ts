@@ -1,19 +1,27 @@
-import type { Member, Plan } from '../data/types';
-import { MONEY_DECIMALS } from './format';
+import { FUND_ID, type Deposits, type Member, type Plan } from '../data/types';
+import { formatMoney, MONEY_DECIMALS } from './format';
 
 /**
  * Cost splitting. Every plan with a cost is split equally between the members ticked on it
  * (everyone by default). Each person's exact total is rounded once, to whole currency units
  * (đồng, cents…), in a way that keeps the sum equal to the trip total, so nothing goes missing
  * and nobody ends up with odd amounts like 1,189,998 from many small roundings.
+ *
+ * Deposits: members can put money into a group fund up front, and plans can be paid from it.
+ * When there is a fund, everyone settles with the fund: deposit + what they paid − their share,
+ * counting every plan (plans not paid yet are expected to be paid from the fund).
  */
 
 const SCALE = 10 ** MONEY_DECIMALS;
 const toUnits = (amount: number) => Math.round(amount * SCALE);
 const fromUnits = (units: number) => units / SCALE;
 
+/** Stands in for the deposit fund as a payer, or as one side of a payment. */
+export const FUND: Member = { id: FUND_ID, name: 'Deposit fund' };
+export const isFund = (m: Member | null | undefined) => m?.id === FUND_ID;
+
 export interface PlanSplit {
-  /** Who paid, or null when nobody has paid yet (or the payer is no longer a member). */
+  /** Who paid: a member, FUND, or null when nobody has paid yet (or the payer is no longer a member). */
   payer: Member | null;
   /** Who shares the cost. All members when `everyone` is true. */
   participants: Member[];
@@ -21,7 +29,7 @@ export interface PlanSplit {
 }
 
 export function resolvePlanSplit(plan: Plan, members: Member[]): PlanSplit {
-  const payer = (plan.paidBy && members.find((m) => m.id === plan.paidBy)) || null;
+  const payer = plan.paidBy === FUND_ID ? FUND : (plan.paidBy && members.find((m) => m.id === plan.paidBy)) || null;
   const chosen = new Set(plan.splitWith);
   const picked = members.filter((m) => chosen.has(m.id));
   // Ids that no longer match a member are ignored; if none are left the plan falls back to everyone.
@@ -54,9 +62,14 @@ export interface PersonTotals {
   member: Member;
   /** Their part of every plan with a cost: what the trip costs them. */
   share: number;
-  /** What they paid for the group. */
+  /** What they put into the deposit fund. */
+  deposit: number;
+  /** What they paid for the group themselves (not from the fund). */
   paid: number;
-  /** paid − their part of the plans someone has paid for. Positive: gets money back. Negative: owes. */
+  /**
+   * Positive: gets money back. Negative: still has to pay.
+   * With a fund: deposit + paid − share. Without: paid − their part of the plans someone has paid for.
+   */
   balance: number;
 }
 
@@ -66,23 +79,40 @@ export interface Transfer {
   amount: number;
 }
 
+export interface FundSummary {
+  holder: Member | null;
+  /** All deposits. */
+  collected: number;
+  /** Plans paid from the fund. */
+  spent: number;
+  /** collected − spent: the money the holder should have now. */
+  left: number;
+}
+
 export interface SplitSummary {
   expenses: Expense[];
   people: PersonTotals[];
-  /** The fewest payments that make everyone even, based on what has been paid so far. */
+  /**
+   * Without a fund: the fewest payments that make everyone even for what has been paid so far.
+   * With a fund: each person settles with the fund (puts in what they still owe, or gets their refund).
+   */
   transfers: Transfer[];
+  /** Present when anyone made a deposit or a plan was paid from the fund. */
+  fund: FundSummary | null;
   total: number;
+  /** Costs already paid, by members or from the fund. */
   paid: number;
   unpaid: number;
   unpaidCount: number;
 }
 
-export function computeSplit(plans: Plan[], members: Member[]): SplitSummary {
+export function computeSplit(plans: Plan[], members: Member[], deposits?: Deposits): SplitSummary {
   // Exact (unrounded) amounts per member, in currency units.
-  const exact = new Map(members.map((m) => [m.id, { share: 0, paid: 0, balance: 0 }]));
+  const exact = new Map(members.map((m) => [m.id, { share: 0, paidShare: 0, paid: 0 }]));
   const expenses: Expense[] = [];
   let total = 0;
   let paid = 0;
+  let spent = 0;
   let unpaidCount = 0;
 
   for (const plan of plans) {
@@ -93,35 +123,54 @@ export function computeSplit(plans: Plan[], members: Member[]): SplitSummary {
     for (const m of split.participants) {
       const t = exact.get(m.id)!;
       t.share += part;
-      if (split.payer) t.balance -= part;
+      if (split.payer) t.paidShare += part;
     }
-    if (split.payer) {
-      const t = exact.get(split.payer.id)!;
-      t.paid += amount;
-      t.balance += amount;
-      paid += amount;
-    } else {
-      unpaidCount++;
-    }
+    if (isFund(split.payer)) spent += amount;
+    else if (split.payer) exact.get(split.payer.id)!.paid += amount;
+    if (split.payer) paid += amount;
+    else unpaidCount++;
     total += amount;
     expenses.push({ ...split, plan, amount: fromUnits(amount) });
   }
 
   const list = members.map((m) => exact.get(m.id)!);
-  // With members, every plan's cost is fully shared out, so shares add up to the total and balances to zero.
+  const deposit = members.map((m) => toUnits(deposits?.amounts[m.id] ?? 0));
+  const collected = deposit.reduce((sum, d) => sum + d, 0);
+  const hasFund = collected > 0 || spent > 0;
+  // With members, every plan's cost is fully shared out, so shares add up to the total.
   const shares = roundToTotal(list.map((t) => t.share), members.length ? total : 0);
-  const balances = roundToTotal(list.map((t) => t.balance), 0);
+  const balances = hasFund
+    ? list.map((t, i) => deposit[i] + t.paid - shares[i])
+    : roundToTotal(list.map((t) => t.paid - t.paidShare), 0); // adds up to zero
   const people = members.map((member, i) => ({
     member,
     share: fromUnits(shares[i]),
+    deposit: fromUnits(deposit[i]),
     paid: fromUnits(list[i].paid),
     balance: fromUnits(balances[i]),
   }));
 
+  let transfers: Transfer[];
+  if (hasFund) {
+    const owe = people.filter((p) => p.balance < 0).map((p) => ({ from: p.member, to: FUND, amount: -p.balance }));
+    const refunds = people.filter((p) => p.balance > 0).map((p) => ({ from: FUND, to: p.member, amount: p.balance }));
+    transfers = [...owe, ...refunds];
+  } else {
+    transfers = settleUp(members.map((m, i) => ({ member: m, units: balances[i] })));
+  }
+
   return {
     expenses,
     people,
-    transfers: settleUp(members.map((m, i) => ({ member: m, units: balances[i] }))),
+    transfers,
+    fund: hasFund
+      ? {
+          holder: members.find((m) => m.id === deposits?.holder) ?? null,
+          collected: fromUnits(collected),
+          spent: fromUnits(spent),
+          left: fromUnits(collected - spent),
+        }
+      : null,
     total: fromUnits(total),
     paid: fromUnits(paid),
     unpaid: fromUnits(total - paid),
@@ -158,15 +207,33 @@ export function plansUsingMember(memberId: string, plans: Plan[]): { paid: Plan[
   };
 }
 
-/** Explains why a member can't be removed, or returns null when they can. */
-export function memberInUseMessage(member: Member, plans: Plan[]): string | null {
+const joinAnd = (parts: string[]) =>
+  parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+
+/** Explains why a member can't be removed (plans or deposits refer to them), or returns null when they can. */
+export function memberInUseMessage(member: Member, plans: Plan[], deposits?: Deposits): string | null {
   const { paid, split } = plansUsingMember(member.id, plans);
   const all = [...paid, ...split];
-  if (all.length === 0) return null;
-  const titles = all.slice(0, 2).map((p) => `"${p.title}"`);
-  const more = all.length > 2 ? ` and ${all.length - 2} more` : '';
-  const role = paid.length ? (split.length ? 'paid for or shares' : 'paid for') : 'shares';
-  return `${member.name} ${role} ${titles.join(', ')}${more}. Change ${all.length === 1 ? 'that plan' : 'those plans'} first, then remove them.`;
+  const reasons: string[] = [];
+  const fixes: string[] = [];
+  if (all.length) {
+    const titles = all.slice(0, 2).map((p) => `"${p.title}"`);
+    const more = all.length > 2 ? ` and ${all.length - 2} more` : '';
+    const role = paid.length ? (split.length ? 'paid for or shares' : 'paid for') : 'shares';
+    reasons.push(`${role} ${titles.join(', ')}${more}`);
+    fixes.push(`change ${all.length === 1 ? 'that plan' : 'those plans'}`);
+  }
+  const deposit = deposits?.amounts[member.id] ?? 0;
+  if (deposit > 0) {
+    reasons.push(`has a ${formatMoney(deposit)} deposit`);
+    fixes.push('set their deposit to 0');
+  }
+  if (deposits?.holder === member.id) {
+    reasons.push('holds the deposits');
+    fixes.push('choose someone else to hold the money');
+  }
+  if (reasons.length === 0) return null;
+  return `${member.name} ${joinAnd(reasons)}. First ${joinAnd(fixes)}, then remove them.`;
 }
 
 /** Stable colour for a member's avatar. */

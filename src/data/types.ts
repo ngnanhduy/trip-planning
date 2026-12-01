@@ -24,6 +24,17 @@ export interface Member {
 
 export const MAX_MEMBERS = 50;
 
+/** `paidBy` value for a plan paid from the deposit fund (the money members put in up front). */
+export const FUND_ID = '@fund';
+
+/** The group fund: what each member deposited, and who holds the money. */
+export interface Deposits {
+  /** Member id of the person holding the deposited money, or ''. */
+  holder: string;
+  /** Amount each member put in, by member id. Missing = nothing. */
+  amounts: Record<string, number>;
+}
+
 export interface Trip {
   id: string;
   name: string;
@@ -35,6 +46,7 @@ export interface Trip {
   description: string;
   /** The people sharing the costs. */
   members: Member[];
+  deposits: Deposits;
   createdBy: string;
   createdAt: string;
   updatedBy: string;
@@ -53,7 +65,7 @@ export interface Plan {
   category: CategoryId;
   /** Total cost for the group (not per person). */
   cost: number | null;
-  /** Member id of who paid, or '' when nobody has paid yet. */
+  /** Member id of who paid, FUND_ID when paid from the deposits, or '' when nobody has paid yet. */
   paidBy: string;
   /** Member ids sharing the cost. Empty = everyone on the trip (including people added later). */
   splitWith: string[];

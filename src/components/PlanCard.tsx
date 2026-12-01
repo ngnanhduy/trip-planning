@@ -2,7 +2,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { getCategory, type Member, type Plan } from '../data/types';
 import { formatMoney } from '../lib/format';
 import { isDisplayableImageUrl } from '../lib/images';
-import { resolvePlanSplit } from '../lib/split';
+import { isFund, resolvePlanSplit } from '../lib/split';
 import { Icon } from './Icon';
 import { ImageViewer } from './ImageViewer';
 
@@ -81,7 +81,9 @@ export function PlanCard({ plan, destination, members, onEdit, onDelete }: PlanC
         )}
         <div className="plan-meta">
           {hasCost && <span className="plan-cost">{formatMoney(plan.cost!)}</span>}
-          {split?.payer && <span className="plan-paid">Paid by {split.payer.name}</span>}
+          {split?.payer && (
+            <span className="plan-paid">{isFund(split.payer) ? 'Paid from deposits' : `Paid by ${split.payer.name}`}</span>
+          )}
           {split && !split.everyone && <span>Split: {split.participants.map((m) => m.name).join(', ')}</span>}
           {plan.createdBy && <span>Added by {plan.createdBy}</span>}
           {plan.updatedBy && plan.updatedBy !== plan.createdBy && <span>· edited by {plan.updatedBy}</span>}
