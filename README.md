@@ -53,7 +53,14 @@ The first deployment shows "Couldn't load trips / No database is connected". Tha
 4. Put the functions in the same region as the database: **Settings → Functions → Function Region**. For example, Supabase `ap-southeast-1` (Singapore) goes with Vercel `sin1`. Queries through Supabase's pooler run one at a time, so a cross-region setup can make each request take about a second.
 5. Redeploy so the function picks up the variable: **Deployments → ⋯ → Redeploy**, or run `npx vercel --prod`.
 
-**Already have a Supabase project** (made on supabase.com, not through Vercel)? Instead of steps 1–3, set `DATABASE_URL` to its **Transaction pooler** connection string (Supabase → **Connect**). The easy way: put `DATABASE_URL=…` (and any `VITE_*` settings) in a file named `.env.production.local`, which is git-ignored and never uploaded by `npx vercel`. Then in Vercel, open **Settings → Environment Variables → Import .env**, tick **Production** and **Preview**, and save. Pushes to branches other than the production branch are Preview deployments, so they need the variables too.
+**Already have a Supabase project** (made on supabase.com, not through Vercel)? Link it instead of steps 1–3:
+
+1. Supabase dashboard → your **organization** → **Integrations** → **Vercel** → **Install**, and finish the install in Vercel. Choose **Specific Projects** and pick this Vercel project.
+2. Back on Supabase's Integrations page: **Add new project connection** → select your Supabase project and this Vercel project. Leave preview branching off: it isn't needed.
+3. In Vercel, open **Settings → Environment Variables** and check that `POSTGRES_URL` is there and not empty for **Production** and **Preview**. Pushes to branches other than the production branch are Preview deployments, so they need it too. Supabase adds a few more variables (`SUPABASE_URL`, keys…). The app doesn't use them, and none of them reach the browser.
+4. Make sure `DATABASE_URL` is **not** set in Vercel: it would take priority over the linked `POSTGRES_URL`. Then continue with step 4 above.
+
+If the link doesn't work out (some people report the synced values arriving empty), set `DATABASE_URL` yourself: copy the **Transaction pooler** string from Supabase → **Connect** into a file named `.env.production.local` as `DATABASE_URL=…`. That file is git-ignored and never uploaded by `npx vercel`. Then in Vercel use **Settings → Environment Variables → Import .env**, tick **Production** and **Preview**, and save.
 
 Open your site. The tables are created automatically on the first visit. 🎉
 
