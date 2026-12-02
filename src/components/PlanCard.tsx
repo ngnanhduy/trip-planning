@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { getCategory, type Member, type Plan } from '../data/types';
+import { useI18n } from '../i18n';
 import { formatMoney } from '../lib/format';
 import { isDisplayableImageUrl } from '../lib/images';
 import { isFund, resolvePlanSplit } from '../lib/split';
@@ -40,6 +41,7 @@ interface PlanCardProps {
 }
 
 export function PlanCard({ plan, destination, members, onEdit, onDelete }: PlanCardProps) {
+  const { t } = useI18n();
   const category = getCategory(plan.category);
   const isLink = /^https?:\/\//i.test(plan.location);
   const photos = plan.images.filter(isDisplayableImageUrl);
@@ -53,14 +55,14 @@ export function PlanCard({ plan, destination, members, onEdit, onDelete }: PlanC
       <div className="plan-body">
         <div className="plan-title-row">
           <span className="badge">
-            <span aria-hidden="true">{category.emoji}</span> {category.label}
+            <span aria-hidden="true">{category.emoji}</span> {t.categories[category.id]}
           </span>
           <h4 className="plan-title">{plan.title}</h4>
         </div>
         {plan.location && (
           <a className="plan-location" href={mapsUrl(plan.location, destination)} target="_blank" rel="noopener noreferrer">
             <Icon name="pin" size={14} />
-            <span>{isLink ? 'Open link' : plan.location}</span>
+            <span>{isLink ? t.planCard.openLink : plan.location}</span>
           </a>
         )}
         {plan.notes && <p className="plan-notes">{linkify(plan.notes)}</p>}
@@ -72,7 +74,7 @@ export function PlanCard({ plan, destination, members, onEdit, onDelete }: PlanC
                 type="button"
                 className="plan-photo"
                 onClick={() => setViewing(i)}
-                aria-label={`View photo ${i + 1} of ${photos.length}`}
+                aria-label={t.planCard.viewPhoto(i + 1, photos.length)}
               >
                 <img src={url} alt="" loading="lazy" />
               </button>
@@ -82,18 +84,32 @@ export function PlanCard({ plan, destination, members, onEdit, onDelete }: PlanC
         <div className="plan-meta">
           {hasCost && <span className="plan-cost">{formatMoney(plan.cost!)}</span>}
           {split?.payer && (
-            <span className="plan-paid">{isFund(split.payer) ? 'Paid from deposits' : `Paid by ${split.payer.name}`}</span>
+            <span className="plan-paid">
+              {isFund(split.payer) ? t.planCard.paidFromFund : t.planCard.paidBy(split.payer.name)}
+            </span>
           )}
-          {split && !split.everyone && <span>Split: {split.participants.map((m) => m.name).join(', ')}</span>}
-          {plan.createdBy && <span>Added by {plan.createdBy}</span>}
-          {plan.updatedBy && plan.updatedBy !== plan.createdBy && <span>· edited by {plan.updatedBy}</span>}
+          {split && !split.everyone && <span>{t.planCard.split(split.participants.map((m) => m.name).join(', '))}</span>}
+          {plan.createdBy && <span>{t.planCard.addedBy(plan.createdBy)}</span>}
+          {plan.updatedBy && plan.updatedBy !== plan.createdBy && <span>{t.planCard.editedBy(plan.updatedBy)}</span>}
         </div>
       </div>
       <div className="plan-actions">
-        <button type="button" className="icon-btn" onClick={onEdit} aria-label={`Edit ${plan.title}`} title="Edit">
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onEdit}
+          aria-label={t.planCard.editAria(plan.title)}
+          title={t.common.edit}
+        >
           <Icon name="edit" size={16} />
         </button>
-        <button type="button" className="icon-btn danger" onClick={onDelete} aria-label={`Delete ${plan.title}`} title="Delete">
+        <button
+          type="button"
+          className="icon-btn danger"
+          onClick={onDelete}
+          aria-label={t.planCard.deleteAria(plan.title)}
+          title={t.common.delete}
+        >
           <Icon name="trash" size={16} />
         </button>
       </div>

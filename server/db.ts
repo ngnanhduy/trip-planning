@@ -83,7 +83,9 @@ export function getDatabase(): Database {
   if (override) return override;
   // DATABASE_URL: a connection string you set yourself. POSTGRES_URL: set by Vercel's Supabase integration.
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-  if (!url) throw new HttpError(503, 'No database is connected (neither POSTGRES_URL nor DATABASE_URL is set).');
+  if (!url) {
+    throw new HttpError(503, 'No database is connected (neither POSTGRES_URL nor DATABASE_URL is set).', 'no_database');
+  }
   if (cached?.url !== url) cached = { url, db: supabaseDatabase(url) };
   return cached.db;
 }

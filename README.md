@@ -128,12 +128,18 @@ You can browse or edit the data in the Supabase dashboard (**Table Editor** / **
 | `POSTGRES_URL` | server | Postgres connection string (set by the Vercel ↔ Supabase integration) |
 | `DATABASE_URL` | server | Optional: a connection string you set yourself; used instead of `POSTGRES_URL` |
 | `BLOB_READ_WRITE_TOKEN` | server | Photo storage access (set when you connect a Vercel Blob store) |
-| `VITE_APP_TITLE` | build | Title in the header and browser tab (default `Đà Lạt Trip Planner`) |
+| `VITE_APP_TITLE` | build | Title in the header and browser tab, the same in every language (default: translated, `Lịch trình Đà Lạt` / `Đà Lạt Trip Planner`) |
 | `VITE_CURRENCY` | build | Any ISO currency code (default `VND`) |
 | `VITE_REFRESH_SECONDS` | build | How often to pull others' changes (default `30`) |
 | `VITE_BACKEND` | build | Force `api` or `local` (demo) |
 
 `VITE_*` values are baked into the page at build time, so redeploy after changing them on Vercel. Never give the database URL or Blob token a `VITE_` prefix: that would expose them in the browser.
+
+### Languages
+
+The app is in **Vietnamese** by default, with English available from the **VI | EN** switch in the header. Each browser remembers its choice. Dates and amounts follow the language too (`150.000 ₫` / `₫150,000`).
+
+All text lives in [`src/i18n/`](src/i18n/): `en.tsx` defines every message, and `vi.tsx` must provide each of them, so a missing translation fails `npm run typecheck`. To add a language, copy `vi.tsx`, translate it, and list it in `LOCALES` in [`src/i18n/index.ts`](src/i18n/index.ts). Server errors that people may see carry a `code`, and the browser shows its own translation of it.
 
 ---
 
@@ -168,6 +174,7 @@ server/
   http.ts                       JSON responses and errors
 src/
   config.ts                     settings, picks database or demo mode
+  i18n/                         translations (vi = default, en) and the language switch state
   data/
     tables.ts                   table/column definitions (shared by browser and server)
     apiBackend.ts               browser client for /api/data and /api/upload

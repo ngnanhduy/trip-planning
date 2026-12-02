@@ -1,12 +1,13 @@
+/** Plan categories. Their names are translated: `t.categories[id]` (src/i18n). */
 export const CATEGORIES = [
-  { id: 'sightseeing', label: 'Sightseeing', emoji: '📸', color: '#2f7d5b' },
-  { id: 'food', label: 'Food', emoji: '🍜', color: '#d9622b' },
-  { id: 'cafe', label: 'Café', emoji: '☕', color: '#9a6a46' },
-  { id: 'activity', label: 'Activity', emoji: '🧗', color: '#3a6fd8' },
-  { id: 'transport', label: 'Transport', emoji: '🚌', color: '#5b6b7a' },
-  { id: 'stay', label: 'Stay', emoji: '🏡', color: '#8b5cf6' },
-  { id: 'shopping', label: 'Shopping', emoji: '🛍️', color: '#d63d7a' },
-  { id: 'other', label: 'Other', emoji: '📝', color: '#6b7280' },
+  { id: 'sightseeing', emoji: '📸', color: '#2f7d5b' },
+  { id: 'food', emoji: '🍜', color: '#d9622b' },
+  { id: 'cafe', emoji: '☕', color: '#9a6a46' },
+  { id: 'activity', emoji: '🧗', color: '#3a6fd8' },
+  { id: 'transport', emoji: '🚌', color: '#5b6b7a' },
+  { id: 'stay', emoji: '🏡', color: '#8b5cf6' },
+  { id: 'shopping', emoji: '🛍️', color: '#d63d7a' },
+  { id: 'other', emoji: '📝', color: '#6b7280' },
 ] as const;
 
 export type CategoryId = (typeof CATEGORIES)[number]['id'];

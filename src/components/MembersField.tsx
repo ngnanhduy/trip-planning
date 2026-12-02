@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { FUND_ID, MAX_MEMBERS, type Deposits, type Member, type Plan } from '../data/types';
+import { useI18n } from '../i18n';
 import { newId } from '../lib/format';
 import { memberColor, memberInUseMessage } from '../lib/split';
 import { Icon } from './Icon';
@@ -54,6 +55,7 @@ interface MembersFieldProps {
 }
 
 export function MembersField({ members, onChange, draft, onDraftChange, plans, deposits, autoFocus }: MembersFieldProps) {
+  const { t } = useI18n();
   const [notice, setNotice] = useState<string | null>(null);
 
   function add() {
@@ -62,9 +64,9 @@ export function MembersField({ members, onChange, draft, onDraftChange, plans, d
     onDraftChange('');
     setNotice(
       result.tooMany
-        ? `A trip can have up to ${MAX_MEMBERS} members.`
+        ? t.members.tooMany(MAX_MEMBERS)
         : result.duplicates.length
-          ? `Already on the list: ${result.duplicates.join(', ')}.`
+          ? t.members.duplicates(result.duplicates.join(', '))
           : null,
     );
   }
@@ -89,7 +91,7 @@ export function MembersField({ members, onChange, draft, onDraftChange, plans, d
   return (
     <div className="field">
       <span>
-        Members <small className="muted">who's coming; costs are split between them</small>
+        {t.members.label} <small className="muted">{t.members.hint}</small>
       </span>
       {members.length > 0 && (
         <ul className="member-edit-list">
@@ -99,15 +101,15 @@ export function MembersField({ members, onChange, draft, onDraftChange, plans, d
               <input
                 value={m.name}
                 onChange={(e) => rename(m.id, e.target.value)}
-                aria-label={`Member ${i + 1} name`}
+                aria-label={t.members.nameAria(i + 1)}
                 maxLength={MAX_MEMBER_NAME}
               />
               <button
                 type="button"
                 className="icon-btn danger"
                 onClick={() => remove(m)}
-                aria-label={`Remove ${m.name || `member ${i + 1}`}`}
-                title="Remove"
+                aria-label={t.members.removeAria(m.name || t.members.memberN(i + 1))}
+                title={t.common.remove}
               >
                 <Icon name="x" size={16} />
               </button>
@@ -125,12 +127,12 @@ export function MembersField({ members, onChange, draft, onDraftChange, plans, d
               onDraftChange(e.target.value);
             }}
             onKeyDown={onKeyDown}
-            placeholder={members.length ? 'Add someone else' : 'Names, e.g. An, Bình, Chi'}
-            aria-label="Add members"
+            placeholder={members.length ? t.members.addSomeoneElse : t.members.namesPlaceholder}
+            aria-label={t.common.addMembers}
             maxLength={600}
           />
           <button type="button" className="btn sm" onClick={add} disabled={!draft.trim()}>
-            <Icon name="plus" size={16} /> Add
+            <Icon name="plus" size={16} /> {t.common.add}
           </button>
         </div>
       )}

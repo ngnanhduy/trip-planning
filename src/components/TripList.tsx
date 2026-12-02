@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Trip } from '../data/types';
+import { useI18n, type Messages } from '../i18n';
 import { diffDays, formatDateRange, todayISO } from '../lib/dates';
 import { navigate, tripPath } from '../lib/hooks';
 import { useData } from '../state/DataContext';
@@ -20,19 +21,20 @@ export function coverFor(id: string): string {
   return COVERS[Math.abs(hash) % COVERS.length];
 }
 
-function countdown(trip: Trip, today: string): string | null {
+function countdown(trip: Trip, today: string, t: Messages['tripList']): string | null {
   if (!trip.startDate) return null;
   const end = trip.endDate || trip.startDate;
   if (today < trip.startDate) {
     const days = diffDays(today, trip.startDate);
-    return days === 1 ? 'Tomorrow' : `In ${days} days`;
+    return days === 1 ? t.tomorrow : t.inDays(days);
   }
-  if (today <= end) return 'Happening now';
+  if (today <= end) return t.now;
   return null;
 }
 
 function TripCard({ trip, planCount, today }: { trip: Trip; planCount: number; today: string }) {
-  const badge = countdown(trip, today);
+  const { t } = useI18n();
+  const badge = countdown(trip, today, t.tripList);
   return (
     <a className="trip-card" href={tripPath(trip.id)}>
       <div className="trip-card-cover" style={{ background: coverFor(trip.id) }}>
@@ -49,11 +51,11 @@ function TripCard({ trip, planCount, today }: { trip: Trip; planCount: number; t
           <Icon name="calendar" size={15} /> {formatDateRange(trip.startDate, trip.endDate)}
         </p>
         <p className="muted with-icon">
-          <Icon name="list" size={15} /> {planCount} {planCount === 1 ? 'plan' : 'plans'}
+          <Icon name="list" size={15} /> {t.common.plans(planCount)}
         </p>
         {trip.members.length > 0 && (
           <p className="muted with-icon" title={trip.members.map((m) => m.name).join(', ')}>
-            <Icon name="users" size={15} /> {trip.members.length} {trip.members.length === 1 ? 'member' : 'members'}
+            <Icon name="users" size={15} /> {t.common.members(trip.members.length)}
           </p>
         )}
       </div>
@@ -62,6 +64,7 @@ function TripCard({ trip, planCount, today }: { trip: Trip; planCount: number; t
 }
 
 export function TripList() {
+  const { t } = useI18n();
   const { trips, plans } = useData();
   const [creating, setCreating] = useState(false);
   const today = todayISO();
@@ -89,11 +92,11 @@ export function TripList() {
     <>
       <section className="page-head">
         <div>
-          <h1>Trips</h1>
-          <p className="muted">Plan together. Everyone with the link can add ideas, places and times.</p>
+          <h1>{t.tripList.title}</h1>
+          <p className="muted">{t.tripList.intro}</p>
         </div>
         <button type="button" className="btn primary" onClick={() => setCreating(true)}>
-          <Icon name="plus" /> New trip
+          <Icon name="plus" /> {t.tripList.newTrip}
         </button>
       </section>
 
@@ -102,10 +105,10 @@ export function TripList() {
           <div className="empty-emoji" aria-hidden="true">
             🧳
           </div>
-          <h2>No trips yet</h2>
-          <p className="muted">Create the first trip, then share the link with your friends.</p>
+          <h2>{t.tripList.empty}</h2>
+          <p className="muted">{t.tripList.emptyHint}</p>
           <button type="button" className="btn primary" onClick={() => setCreating(true)}>
-            <Icon name="plus" /> New trip
+            <Icon name="plus" /> {t.tripList.newTrip}
           </button>
         </div>
       ) : (
@@ -118,7 +121,7 @@ export function TripList() {
 
       {past.length > 0 && (
         <>
-          <h2 className="section-title">Past trips</h2>
+          <h2 className="section-title">{t.tripList.past}</h2>
           <div className="trip-grid is-past">
             {past.map((t) => (
               <TripCard key={t.id} trip={t} planCount={planCounts.get(t.id) ?? 0} today={today} />

@@ -1,3 +1,5 @@
+import { intlLocale, messages } from '../i18n';
+
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export function toISODate(d: Date): string {
@@ -63,19 +65,33 @@ export function daysInRange(start: string, end: string): string[] {
   return Array.from({ length: count }, (_, i) => addDays(start, i));
 }
 
-const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-const dayYearFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+/** Date formatters for the current language ("Wed, Dec 2" / "T4, 2 thg 12"), made once per language. */
+const formats = new Map<string, { day: Intl.DateTimeFormat; dayYear: Intl.DateTimeFormat }>();
+
+function dateFormats() {
+  const locale = intlLocale();
+  let f = formats.get(locale);
+  if (!f) {
+    f = {
+      day: new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' }),
+      dayYear: new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }),
+    };
+    formats.set(locale, f);
+  }
+  return f;
+}
 
 export function formatDay(iso: string): string {
   const d = parseISODate(iso);
-  return d ? dayFormat.format(d) : iso;
+  return d ? dateFormats().day.format(d) : iso;
 }
 
 export function formatDateRange(start: string, end: string): string {
   const a = parseISODate(start);
   const b = parseISODate(end);
-  if (!a && !b) return 'Dates not set';
-  if (a && (!b || start === end)) return dayYearFormat.format(a);
-  if (!a && b) return `Until ${dayYearFormat.format(b)}`;
-  return `${dayFormat.format(a!)} – ${dayYearFormat.format(b!)}`;
+  const { day, dayYear } = dateFormats();
+  if (!a && !b) return messages().time.datesNotSet;
+  if (a && (!b || start === end)) return dayYear.format(a);
+  if (!a && b) return messages().time.until(dayYear.format(b));
+  return `${day.format(a!)} – ${dayYear.format(b!)}`;
 }

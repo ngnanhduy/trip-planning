@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent } from 'react';
 import { backend } from '../data';
 import { MAX_IMAGES_PER_PLAN } from '../data/schema';
+import { useI18n } from '../i18n';
 import { errorMessage } from '../lib/format';
 import { isDisplayableImageUrl, prepareImage } from '../lib/images';
 import { Icon } from './Icon';
@@ -15,6 +16,7 @@ interface PhotoPickerProps {
 
 /** Thumbnails + "Add photos" button. Photos are shrunk in the browser, then uploaded right away. */
 export function PhotoPicker({ images, onChange, onUploadingChange, onError }: PhotoPickerProps) {
+  const { t } = useI18n();
   const [pending, setPending] = useState(0);
   const upload = backend.uploadImage?.bind(backend);
   const free = MAX_IMAGES_PER_PLAN - images.length - pending;
@@ -23,7 +25,7 @@ export function PhotoPicker({ images, onChange, onUploadingChange, onError }: Ph
     const files = Array.from(e.target.files ?? []);
     e.target.value = ''; // allow picking the same file again
     if (!upload || files.length === 0) return;
-    if (files.length > free) onError(`You can add up to ${MAX_IMAGES_PER_PLAN} photos per plan.`);
+    if (files.length > free) onError(t.photos.tooMany(MAX_IMAGES_PER_PLAN));
 
     const batch = files.slice(0, Math.max(0, free));
     setPending((n) => n + batch.length);
@@ -48,20 +50,20 @@ export function PhotoPicker({ images, onChange, onUploadingChange, onError }: Ph
     <div className="photo-grid">
       {images.map((url, i) => (
         <div key={`${i}-${url.slice(-32)}`} className="photo-thumb">
-          {isDisplayableImageUrl(url) && <img src={url} alt={`Photo ${i + 1}`} loading="lazy" />}
+          {isDisplayableImageUrl(url) && <img src={url} alt={t.photos.alt(i + 1)} loading="lazy" />}
           <button
             type="button"
             className="photo-remove"
             onClick={() => onChange((list) => list.filter((_, j) => j !== i))}
-            aria-label={`Remove photo ${i + 1}`}
-            title="Remove"
+            aria-label={t.photos.removeAria(i + 1)}
+            title={t.common.remove}
           >
             <Icon name="x" size={14} />
           </button>
         </div>
       ))}
       {Array.from({ length: pending }, (_, i) => (
-        <div key={`pending-${i}`} className="photo-thumb is-loading" aria-label="Uploading…">
+        <div key={`pending-${i}`} className="photo-thumb is-loading" aria-label={t.photos.uploading}>
           <div className="spinner sm" />
         </div>
       ))}
@@ -69,7 +71,7 @@ export function PhotoPicker({ images, onChange, onUploadingChange, onError }: Ph
         <label className="photo-add">
           <input type="file" accept="image/*" multiple className="visually-hidden" onChange={(e) => void handleFiles(e)} />
           <Icon name="camera" size={20} />
-          <span>Add</span>
+          <span>{t.common.add}</span>
         </label>
       )}
     </div>

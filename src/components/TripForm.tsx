@@ -1,10 +1,13 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
 import { emptyDeposits } from '../data/schema';
 import type { Deposits, Member, Plan, Trip } from '../data/types';
+import { messages, useI18n } from '../i18n';
 import { newId } from '../lib/format';
 import { memberInUseMessage } from '../lib/split';
 import { useData } from '../state/DataContext';
 import { useUserName } from '../state/userName';
+import { DatePicker } from './DatePicker';
+import { Icon } from './Icon';
 import { addMemberNames, MembersField } from './MembersField';
 import { Modal } from './Modal';
 
@@ -33,13 +36,14 @@ function checkMembers(
   const seen = new Set<string>();
   for (const m of named) {
     const key = m.name.toLocaleLowerCase();
-    if (seen.has(key)) return { error: `Two members are called "${m.name}". Add an initial to tell them apart.` };
+    if (seen.has(key)) return { error: messages().tripForm.errorDuplicateMember(m.name) };
     seen.add(key);
   }
   return { members: named };
 }
 
 export function TripForm({ trip, onClose, onSaved, focusMembers = false }: TripFormProps) {
+  const { t } = useI18n();
   const { saveTrip, plans } = useData();
   const [userName, setUserName] = useUserName();
   const [name, setName] = useState(trip?.name ?? '');
@@ -55,6 +59,7 @@ export function TripForm({ trip, onClose, onSaved, focusMembers = false }: TripF
   const [who, setWho] = useState(userName);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const ids = { start: useId(), end: useId() };
   const tripPlans = useMemo(() => (trip ? plans.filter((p) => p.tripId === trip.id) : []), [plans, trip]);
   // Edited in the Deposits tab; kept as they are when the trip is saved here.
   const deposits = trip?.deposits ?? emptyDeposits();
@@ -62,9 +67,9 @@ export function TripForm({ trip, onClose, onSaved, focusMembers = false }: TripF
   async function submit(e: FormEvent) {
     e.preventDefault();
     const me = who.trim();
-    if (!name.trim()) return setError('Give the trip a name.');
-    if (!me) return setError('Add your name so friends know who created this.');
-    if (startDate && endDate && endDate < startDate) return setError('The end date is before the start date.');
+    if (!name.trim()) return setError(t.tripForm.errorName);
+    if (!me) return setError(t.tripForm.errorWho);
+    if (startDate && endDate && endDate < startDate) return setError(t.tripForm.errorDates);
     // Names still in the "add" box count too.
     const checked = checkMembers(
       memberDraft.trim() ? addMemberNames(members, memberDraft).members : members,
@@ -100,44 +105,62 @@ export function TripForm({ trip, onClose, onSaved, focusMembers = false }: TripF
   }
 
   return (
-    <Modal title={trip ? 'Edit trip' : 'New trip'} onClose={onClose}>
+    <Modal title={trip ? t.tripForm.editTitle : t.tripForm.newTitle} onClose={onClose}>
       <form className="form" onSubmit={submit}>
         <label className="field">
-          <span>Trip name *</span>
+          <span>{t.tripForm.name}</span>
           <input
             autoFocus={!focusMembers}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Đà Lạt with friends"
+            placeholder={t.tripForm.namePlaceholder}
             maxLength={120}
           />
         </label>
         <label className="field">
-          <span>Destination</span>
-          <input
-            value={destination}
-            onChange={(e) => setDestination(e.target.value)}
-            placeholder="e.g. Đà Lạt, Lâm Đồng"
-            maxLength={120}
-          />
+          <span>{t.tripForm.destination}</span>
+          <span className="input-wrap has-icon">
+            <Icon name="pin" size={16} className="input-icon" />
+            <input
+              value={destination}
+              onChange={(e) => setDestination(e.target.value)}
+              placeholder={t.tripForm.destinationPlaceholder}
+              maxLength={120}
+            />
+          </span>
         </label>
         <div className="field-row">
           <label className="field">
-            <span>Start date</span>
-            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            <span id={ids.start}>{t.tripForm.startDate}</span>
+            <DatePicker
+              value={startDate}
+              onChange={setStartDate}
+              labelledBy={ids.start}
+              defaultDate={endDate}
+              range={{ start: startDate, end: endDate, editing: 'start' }}
+              clearable
+            />
           </label>
           <label className="field">
-            <span>End date</span>
-            <input type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} />
+            <span id={ids.end}>{t.tripForm.endDate}</span>
+            <DatePicker
+              value={endDate}
+              onChange={setEndDate}
+              labelledBy={ids.end}
+              min={startDate || undefined}
+              defaultDate={startDate}
+              range={{ start: startDate, end: endDate, editing: 'end' }}
+              clearable
+            />
           </label>
         </div>
         <label className="field">
-          <span>Description</span>
+          <span>{t.tripForm.description}</span>
           <textarea
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Budget, meeting point, anything everyone should know…"
+            placeholder={t.tripForm.descriptionPlaceholder}
             maxLength={2000}
           />
         </label>
@@ -151,17 +174,25 @@ export function TripForm({ trip, onClose, onSaved, focusMembers = false }: TripF
           autoFocus={focusMembers}
         />
         <label className="field">
-          <span>Your name *</span>
-          <input value={who} onChange={(e) => setWho(e.target.value)} placeholder="e.g. Duy" maxLength={40} />
+          <span>{t.common.yourNameRequired}</span>
+          <span className="input-wrap has-icon">
+            <Icon name="user" size={16} className="input-icon" />
+            <input
+              value={who}
+              onChange={(e) => setWho(e.target.value)}
+              placeholder={t.common.namePlaceholder}
+              maxLength={40}
+            />
+          </span>
         </label>
 
         {error && <p className="form-error">{error}</p>}
         <div className="form-actions">
           <button type="button" className="btn ghost" onClick={onClose}>
-            Cancel
+            {t.common.cancel}
           </button>
           <button type="submit" className="btn primary" disabled={saving}>
-            {saving ? 'Saving…' : trip ? 'Save changes' : 'Create trip'}
+            {saving ? t.common.saving : trip ? t.common.saveChanges : t.tripForm.create}
           </button>
         </div>
       </form>

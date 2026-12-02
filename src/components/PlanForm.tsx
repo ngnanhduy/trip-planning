@@ -1,15 +1,20 @@
-import { useMemo, useState, type CSSProperties, type FormEvent } from 'react';
+import { useId, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { config } from '../config';
 import { backend } from '../data';
 import { CATEGORIES, FUND_ID, type CategoryId, type Plan, type Trip } from '../data/types';
+import { useI18n } from '../i18n';
 import { daysInRange, diffDays, formatDay } from '../lib/dates';
 import { formatMoney, newId, parseCost } from '../lib/format';
 import { resolvePlanSplit } from '../lib/split';
 import { useData } from '../state/DataContext';
 import { useUserName } from '../state/userName';
+import { DatePicker } from './DatePicker';
 import { Icon } from './Icon';
+import { MemberAvatar } from './MembersField';
 import { Modal } from './Modal';
 import { PhotoPicker } from './PhotoPicker';
+import { Select, type SelectOption } from './Select';
+import { TimePicker } from './TimePicker';
 
 interface PlanFormProps {
   trip: Trip;
@@ -20,6 +25,7 @@ interface PlanFormProps {
 }
 
 export function PlanForm({ trip, plan, defaultDate, onClose }: PlanFormProps) {
+  const { t } = useI18n();
   const { savePlan } = useData();
   const [userName, setUserName] = useUserName();
   const [title, setTitle] = useState(plan?.title ?? '');
@@ -49,8 +55,36 @@ export function PlanForm({ trip, plan, defaultDate, onClose }: PlanFormProps) {
     return everyone ? null : participants.map((m) => m.id);
   });
 
+  const ids = { day: useId(), time: useId(), paidBy: useId() };
   const tripDays = useMemo(() => daysInRange(trip.startDate, trip.endDate), [trip.startDate, trip.endDate]);
   const dateOptions = date && !tripDays.includes(date) ? [...tripDays, date].sort() : tripDays;
+  const dayOptions: SelectOption[] = [
+    ...dateOptions.map((d) =>
+      tripDays.includes(d)
+        ? {
+            value: d,
+            label: t.common.dayN(diffDays(trip.startDate, d) + 1),
+            hint: formatDay(d),
+            icon: <Icon name="calendar" size={16} />,
+          }
+        : { value: d, label: formatDay(d), hint: t.planForm.outsideTrip, icon: <Icon name="calendar" size={16} /> },
+    ),
+    { value: '', label: t.planForm.noDate, hint: t.planForm.noDateHint, icon: <Icon name="bulb" size={16} /> },
+  ];
+  const payerOptions: SelectOption[] = [
+    { value: '', label: t.planForm.nobodyYet, icon: <span className="avatar is-empty" aria-hidden="true" /> },
+    ...(hasFund
+      ? [
+          {
+            value: FUND_ID,
+            label: t.planForm.fund,
+            hint: fundHolder ? t.planForm.heldBy(fundHolder.name) : undefined,
+            icon: <MemberAvatar member={{ id: FUND_ID, name: t.planForm.fund }} size={22} />,
+          },
+        ]
+      : []),
+    ...members.map((m) => ({ value: m.id, label: m.name, icon: <MemberAvatar member={m} size={22} /> })),
+  ];
   const parsedCost = parseCost(cost);
   const hasCost = parsedCost != null && parsedCost !== 0;
   const showSplit = members.length > 0 && hasCost;
@@ -65,11 +99,11 @@ export function PlanForm({ trip, plan, defaultDate, onClose }: PlanFormProps) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     const me = who.trim();
-    if (!title.trim()) return setError('What is the plan? Add a title.');
-    if (!me) return setError('Add your name so friends know who suggested this.');
-    if (cost.trim() && parsedCost == null) return setError('Cost should be a number.');
-    if (showSplit && sharing.length === 0) return setError('Pick at least one person to split the cost between.');
-    if (uploading > 0) return setError('Please wait until the photos finish uploading.');
+    if (!title.trim()) return setError(t.planForm.errorTitle);
+    if (!me) return setError(t.planForm.errorWho);
+    if (cost.trim() && parsedCost == null) return setError(t.planForm.errorCost);
+    if (showSplit && sharing.length === 0) return setError(t.planForm.errorSplit);
+    if (uploading > 0) return setError(t.planForm.errorUploading);
 
     setError(null);
     setSaving(true);
@@ -101,22 +135,22 @@ export function PlanForm({ trip, plan, defaultDate, onClose }: PlanFormProps) {
   }
 
   return (
-    <Modal title={plan ? 'Edit plan' : 'Add a plan'} onClose={onClose}>
+    <Modal title={plan ? t.planForm.editTitle : t.planForm.addTitle} onClose={onClose}>
       <form className="form" onSubmit={submit}>
         <label className="field">
-          <span>What's the plan? *</span>
+          <span>{t.planForm.what}</span>
           <input
             autoFocus
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Sunrise at Langbiang peak"
+            placeholder={t.planForm.whatPlaceholder}
             maxLength={200}
           />
         </label>
 
         <div className="field">
-          <span>Category</span>
-          <div className="chip-group" role="radiogroup" aria-label="Category">
+          <span>{t.planForm.category}</span>
+          <div className="chip-group" role="radiogroup" aria-label={t.planForm.category}>
             {CATEGORIES.map((c) => (
               <button
                 key={c.id}
@@ -127,95 +161,85 @@ export function PlanForm({ trip, plan, defaultDate, onClose }: PlanFormProps) {
                 style={{ '--c': c.color } as CSSProperties}
                 onClick={() => setCategory(c.id)}
               >
-                <span aria-hidden="true">{c.emoji}</span> {c.label}
+                <span aria-hidden="true">{c.emoji}</span> {t.categories[c.id]}
               </button>
             ))}
           </div>
         </div>
 
         <div className="field-row">
+          {dateOptions.length > 0 ? (
+            <div className="field">
+              <span id={ids.day}>{t.planForm.day}</span>
+              <Select value={date} onChange={setDate} options={dayOptions} labelledBy={ids.day} />
+            </div>
+          ) : (
+            <label className="field">
+              <span id={ids.day}>{t.planForm.day}</span>
+              <DatePicker
+                value={date}
+                onChange={setDate}
+                labelledBy={ids.day}
+                placeholder={t.planForm.noDateIdea}
+                clearable
+              />
+            </label>
+          )}
           <label className="field">
-            <span>Day</span>
-            {dateOptions.length > 0 ? (
-              <select value={date} onChange={(e) => setDate(e.target.value)}>
-                {dateOptions.map((d) => {
-                  const n = diffDays(trip.startDate, d) + 1;
-                  const inTrip = tripDays.includes(d);
-                  return (
-                    <option key={d} value={d}>
-                      {inTrip ? `Day ${n} · ${formatDay(d)}` : formatDay(d)}
-                    </option>
-                  );
-                })}
-                <option value="">💡 No date yet (idea)</option>
-              </select>
-            ) : (
-              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-            )}
-          </label>
-          <label className="field">
-            <span>Time</span>
-            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+            <span id={ids.time}>{t.planForm.time}</span>
+            <TimePicker value={time} onChange={setTime} labelledBy={ids.time} />
           </label>
         </div>
 
         <label className="field">
-          <span>Location</span>
-          <input
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            placeholder="Place name, address or Google Maps link"
-            maxLength={300}
-          />
+          <span>{t.planForm.location}</span>
+          <span className="input-wrap has-icon">
+            <Icon name="pin" size={16} className="input-icon" />
+            <input
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder={t.planForm.locationPlaceholder}
+              maxLength={300}
+            />
+          </span>
         </label>
 
         <label className="field">
           <span>
-            Cost ({config.currency}) {members.length > 1 && <small className="muted">total for the group, not per person</small>}
+            {t.planForm.cost} {members.length > 1 && <small className="muted">{t.planForm.costHint}</small>}
           </span>
-          <input
-            inputMode="decimal"
-            value={cost}
-            onChange={(e) => setCost(e.target.value)}
-            placeholder="e.g. 150000"
-            maxLength={20}
-          />
+          <span className="input-wrap has-icon has-suffix">
+            <Icon name="wallet" size={16} className="input-icon" />
+            <input
+              inputMode="decimal"
+              value={cost}
+              onChange={(e) => setCost(e.target.value)}
+              placeholder={t.planForm.costPlaceholder}
+              maxLength={20}
+              aria-invalid={cost.trim() !== '' && parsedCost == null}
+            />
+            <span className="input-suffix">{config.currency}</span>
+          </span>
           {parsedCost != null && parsedCost > 0 && <small className="muted">{formatMoney(parsedCost)}</small>}
-          {hasCost && members.length === 0 && (
-            <small className="muted">
-              To split costs, add the people on this trip first (Split costs tab, or Edit trip).
-            </small>
-          )}
+          {hasCost && members.length === 0 && <small className="muted">{t.planForm.addMembersFirst}</small>}
         </label>
 
         {showSplit && (
           <div className="split-box">
-            <label className="field">
-              <span>Paid by</span>
-              <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
-                <option value="">Nobody yet</option>
-                {hasFund && (
-                  <option value={FUND_ID}>
-                    💰 Deposit fund{fundHolder ? ` (held by ${fundHolder.name})` : ''}
-                  </option>
-                )}
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </label>
             <div className="field">
-              <span>Split between</span>
-              <div className="chip-group" role="group" aria-label="Split between">
+              <span id={ids.paidBy}>{t.planForm.paidBy}</span>
+              <Select value={paidBy} onChange={setPaidBy} options={payerOptions} labelledBy={ids.paidBy} />
+            </div>
+            <div className="field">
+              <span>{t.planForm.splitBetween}</span>
+              <div className="chip-group" role="group" aria-label={t.planForm.splitBetween}>
                 <button
                   type="button"
                   className={`chip ${split == null ? 'is-active' : ''}`}
                   aria-pressed={split == null}
                   onClick={() => setSplit(null)}
                 >
-                  Everyone
+                  {t.common.everyone}
                 </button>
                 {members.map((m) => {
                   const on = split == null || split.includes(m.id);
@@ -234,20 +258,20 @@ export function PlanForm({ trip, plan, defaultDate, onClose }: PlanFormProps) {
               </div>
               <small className="muted">
                 {sharing.length === 0
-                  ? 'Nobody selected.'
-                  : `${formatMoney(parsedCost / sharing.length)} each · ${sharing.length} ${sharing.length === 1 ? 'person' : 'people'}`}
+                  ? t.planForm.nobodySelected
+                  : t.planForm.perPerson(formatMoney(parsedCost / sharing.length), t.common.people(sharing.length))}
               </small>
             </div>
           </div>
         )}
 
         <label className="field">
-          <span>Notes</span>
+          <span>{t.planForm.notes}</span>
           <textarea
             rows={3}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Links, booking info, what to bring…"
+            placeholder={t.planForm.notesPlaceholder}
             maxLength={2000}
           />
         </label>
@@ -255,7 +279,7 @@ export function PlanForm({ trip, plan, defaultDate, onClose }: PlanFormProps) {
         {canAttachPhotos && (
           <div className="field">
             <span>
-              Photos <small className="muted">receipts, bills, bank QR codes…</small>
+              {t.planForm.photos} <small className="muted">{t.planForm.photosHint}</small>
             </span>
             <PhotoPicker
               images={images}
@@ -267,17 +291,31 @@ export function PlanForm({ trip, plan, defaultDate, onClose }: PlanFormProps) {
         )}
 
         <label className="field">
-          <span>Your name *</span>
-          <input value={who} onChange={(e) => setWho(e.target.value)} placeholder="e.g. Duy" maxLength={40} />
+          <span>{t.common.yourNameRequired}</span>
+          <span className="input-wrap has-icon">
+            <Icon name="user" size={16} className="input-icon" />
+            <input
+              value={who}
+              onChange={(e) => setWho(e.target.value)}
+              placeholder={t.common.namePlaceholder}
+              maxLength={40}
+            />
+          </span>
         </label>
 
         {error && <p className="form-error">{error}</p>}
         <div className="form-actions">
           <button type="button" className="btn ghost" onClick={onClose}>
-            Cancel
+            {t.common.cancel}
           </button>
           <button type="submit" className="btn primary" disabled={saving || uploading > 0}>
-            {uploading > 0 ? 'Uploading photos…' : saving ? 'Saving…' : plan ? 'Save changes' : 'Add plan'}
+            {uploading > 0
+              ? t.planForm.uploading
+              : saving
+                ? t.common.saving
+                : plan
+                  ? t.common.saveChanges
+                  : t.planForm.submitAdd}
           </button>
         </div>
       </form>

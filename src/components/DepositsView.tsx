@@ -1,7 +1,8 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
 import { config } from '../config';
 import { serializeDeposits } from '../data/schema';
 import type { Deposits, Plan, Trip } from '../data/types';
+import { useI18n } from '../i18n';
 import { formatMoney, parseCost } from '../lib/format';
 import { computeSplit } from '../lib/split';
 import { useData } from '../state/DataContext';
@@ -9,6 +10,7 @@ import { useToast } from '../state/toast';
 import { useUserName } from '../state/userName';
 import { Icon } from './Icon';
 import { MemberAvatar } from './MembersField';
+import { Select } from './Select';
 
 interface DepositsViewProps {
   trip: Trip;
@@ -32,6 +34,7 @@ function toDraft(trip: Trip): Draft {
 }
 
 export function DepositsView({ trip, plans, onEditMembers }: DepositsViewProps) {
+  const { t } = useI18n();
   const { saveTrip } = useData();
   const toast = useToast();
   const [userName, setUserName] = useUserName();
@@ -47,6 +50,7 @@ export function DepositsView({ trip, plans, onEditMembers }: DepositsViewProps) 
     setDraft(toDraft(trip));
   }
 
+  const holderLabelId = useId();
   const [fill, setFill] = useState('');
   const [who, setWho] = useState(userName);
   const [saving, setSaving] = useState(false);
@@ -60,10 +64,10 @@ export function DepositsView({ trip, plans, onEditMembers }: DepositsViewProps) 
         <div className="empty-emoji" aria-hidden="true">
           💰
         </div>
-        <h2>Who's putting money in?</h2>
-        <p className="muted">Add the people on this trip first, then enter how much each person deposits.</p>
+        <h2>{t.deposits.emptyTitle}</h2>
+        <p className="muted">{t.deposits.emptyHint}</p>
         <button type="button" className="btn primary" onClick={onEditMembers}>
-          <Icon name="plus" /> Add members
+          <Icon name="plus" /> {t.common.addMembers}
         </button>
       </div>
     );
@@ -84,7 +88,7 @@ export function DepositsView({ trip, plans, onEditMembers }: DepositsViewProps) 
 
   function fillEveryone() {
     const value = parseCost(fill);
-    if (value == null || value < 0) return setError('Type an amount to give everyone, e.g. 2000000.');
+    if (value == null || value < 0) return setError(t.deposits.errorFill);
     edit((d) => ({ ...d, amounts: Object.fromEntries(members.map((m) => [m.id, String(value)])) }));
     setFill('');
   }
@@ -100,8 +104,8 @@ export function DepositsView({ trip, plans, onEditMembers }: DepositsViewProps) 
     e.preventDefault();
     const me = (userName || who).trim();
     const bad = rows.find((r) => r.bad);
-    if (bad) return setError(`${bad.member.name}'s deposit should be a number (0 or more).`);
-    if (!me) return setError('Add your name so friends know who changed the deposits.');
+    if (bad) return setError(t.deposits.errorAmount(bad.member.name));
+    if (!me) return setError(t.deposits.errorWho);
     const deposits: Deposits = {
       holder: draft.holder,
       amounts: Object.fromEntries(rows.filter((r) => (r.value ?? 0) > 0).map((r) => [r.member.id, r.value as number])),
@@ -112,7 +116,7 @@ export function DepositsView({ trip, plans, onEditMembers }: DepositsViewProps) 
     setSaving(false);
     if (failure) return setError(failure);
     setDirty(false);
-    toast.success('Deposits saved');
+    toast.success(t.deposits.savedToast);
   }
 
   const fund = summary.fund;
@@ -123,29 +127,27 @@ export function DepositsView({ trip, plans, onEditMembers }: DepositsViewProps) 
       <section className="card">
         <header className="card-head">
           <div>
-            <h3>Deposits</h3>
-            <p className="muted small">
-              Money each person puts into the group fund. To pay a plan with it, edit the plan and choose{' '}
-              <b>Paid by → Deposit fund</b>. The Split costs tab then shows who adds money and who gets some back.
-            </p>
+            <h3>{t.deposits.title}</h3>
+            <p className="muted small">{t.deposits.intro}</p>
           </div>
         </header>
 
         <form className="form" onSubmit={save}>
           <div className="field-row deposit-settings">
-            <label className="field">
-              <span>Who holds the money?</span>
-              <select value={draft.holder} onChange={(e) => edit((d) => ({ ...d, holder: e.target.value }))}>
-                <option value="">Not chosen yet</option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </label>
             <div className="field">
-              <span>Same amount for everyone</span>
+              <span id={holderLabelId}>{t.deposits.holder}</span>
+              <Select
+                value={draft.holder}
+                onChange={(holder) => edit((d) => ({ ...d, holder }))}
+                labelledBy={holderLabelId}
+                options={[
+                  { value: '', label: t.deposits.notChosen, icon: <span className="avatar is-empty" aria-hidden="true" /> },
+                  ...members.map((m) => ({ value: m.id, label: m.name, icon: <MemberAvatar member={m} size={22} /> })),
+                ]}
+              />
+            </div>
+            <div className="field">
+              <span>{t.deposits.sameAmount}</span>
               <div className="member-add">
                 <input
                   inputMode="decimal"
@@ -157,12 +159,12 @@ export function DepositsView({ trip, plans, onEditMembers }: DepositsViewProps) 
                       fillEveryone();
                     }
                   }}
-                  placeholder="e.g. 2000000"
-                  aria-label={`Amount for everyone (${config.currency})`}
+                  placeholder={t.deposits.fillPlaceholder}
+                  aria-label={t.deposits.fillAria(config.currency)}
                   maxLength={20}
                 />
                 <button type="button" className="btn sm" onClick={fillEveryone} disabled={!fill.trim()}>
-                  Fill
+                  {t.deposits.fill}
                 </button>
               </div>
             </div>
@@ -174,7 +176,7 @@ export function DepositsView({ trip, plans, onEditMembers }: DepositsViewProps) 
                 <MemberAvatar member={member} size={30} />
                 <label className="deposit-name" htmlFor={`deposit-${member.id}`}>
                   <strong>{member.name}</strong>
-                  {member.id === draft.holder && <span className="muted small">holds the money</span>}
+                  {member.id === draft.holder && <span className="muted small">{t.deposits.holdsMoney}</span>}
                 </label>
                 <div className="deposit-amount">
                   <input
@@ -187,32 +189,40 @@ export function DepositsView({ trip, plans, onEditMembers }: DepositsViewProps) 
                     maxLength={20}
                   />
                   <small className={bad ? 'deposit-bad' : 'muted'}>
-                    {bad ? 'Not a number' : value ? formatMoney(value) : ' '}
+                    {bad ? t.deposits.notANumber : value ? formatMoney(value) : ' '}
                   </small>
                 </div>
               </li>
             ))}
           </ul>
           <div className="deposit-total">
-            <span>Total deposits</span>
+            <span>{t.deposits.total}</span>
             <strong>{formatMoney(draftTotal)}</strong>
           </div>
 
           {!userName && (
             <label className="field">
-              <span>Your name *</span>
-              <input value={who} onChange={(e) => setWho(e.target.value)} placeholder="e.g. Duy" maxLength={40} />
+              <span>{t.common.yourNameRequired}</span>
+              <span className="input-wrap has-icon">
+                <Icon name="user" size={16} className="input-icon" />
+                <input
+                  value={who}
+                  onChange={(e) => setWho(e.target.value)}
+                  placeholder={t.common.namePlaceholder}
+                  maxLength={40}
+                />
+              </span>
             </label>
           )}
           {error && <p className="form-error">{error}</p>}
           <div className="form-actions">
             {dirty && (
               <button type="button" className="btn ghost" onClick={undo}>
-                Undo changes
+                {t.deposits.undo}
               </button>
             )}
             <button type="submit" className="btn primary" disabled={!dirty || saving}>
-              {saving ? 'Saving…' : dirty ? 'Save deposits' : 'Saved'}
+              {saving ? t.common.saving : dirty ? t.deposits.saveButton : t.common.saved}
             </button>
           </div>
         </form>
@@ -222,32 +232,32 @@ export function DepositsView({ trip, plans, onEditMembers }: DepositsViewProps) 
         <section className="card">
           <header className="card-head">
             <div>
-              <h3>The fund</h3>
+              <h3>{t.deposits.fundTitle}</h3>
               <p className="muted small">
-                {fund.holder ? `${fund.holder.name} holds the money.` : 'Nobody is chosen to hold the money yet.'}
+                {fund.holder ? t.deposits.fundHolder(fund.holder.name) : t.deposits.fundNoHolder}
               </p>
             </div>
           </header>
           <div className="money-stats">
             <div>
-              <span>Deposited</span>
+              <span>{t.deposits.collected}</span>
               <strong>{formatMoney(fund.collected)}</strong>
             </div>
             <div>
-              <span>Spent from it</span>
+              <span>{t.deposits.spent}</span>
               <strong>{formatMoney(fund.spent)}</strong>
             </div>
             <div>
-              <span>Left now</span>
+              <span>{t.deposits.left}</span>
               <strong>{formatMoney(fund.left)}</strong>
             </div>
           </div>
           {summary.unpaid !== 0 && (
             <p className="muted small card-note">
-              Plans not paid yet: {formatMoney(summary.unpaid)}.{' '}
+              {t.deposits.unpaid(formatMoney(summary.unpaid))}{' '}
               {afterUnpaid >= 0
-                ? `If they're paid from the fund, ${formatMoney(afterUnpaid)} will be left over. Split costs shows who gets what back.`
-                : `If they're paid from the fund, it will be ${formatMoney(-afterUnpaid)} short. Split costs shows who adds what.`}
+                ? t.deposits.unpaidLeftOver(formatMoney(afterUnpaid))
+                : t.deposits.unpaidShort(formatMoney(-afterUnpaid))}
             </p>
           )}
         </section>

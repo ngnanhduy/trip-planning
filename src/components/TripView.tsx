@@ -1,9 +1,12 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { comparePlans } from '../data/schema';
 import { CATEGORIES, type CategoryId, type Plan } from '../data/types';
+import { useI18n } from '../i18n';
+import { copyText } from '../lib/clipboard';
 import { daysInRange, diffDays, formatDateRange, formatDay } from '../lib/dates';
 import { formatMoney } from '../lib/format';
 import { navigate, tripPath, type TripTab } from '../lib/hooks';
+import { useConfirm } from '../state/confirm';
 import { useData } from '../state/DataContext';
 import { useToast } from '../state/toast';
 import { Icon } from './Icon';
@@ -19,14 +22,16 @@ type PlanDialog = { plan?: Plan; date?: string } | null;
 const sumCost = (plans: Plan[]) => plans.reduce((total, p) => total + (p.cost ?? 0), 0);
 
 export function TripView({ id, tab }: { id: string; tab: TripTab }) {
+  const { t } = useI18n();
   const { trips, plans, deleteTrip, deletePlan } = useData();
   const toast = useToast();
+  const confirm = useConfirm();
   const [filter, setFilter] = useState<CategoryId | 'all'>('all');
   const [planDialog, setPlanDialog] = useState<PlanDialog>(null);
   /** 'members' opens the trip form with the cursor in the members box. */
   const [editingTrip, setEditingTrip] = useState<false | 'trip' | 'members'>(false);
 
-  const trip = trips.find((t) => t.id === id);
+  const trip = trips.find((x) => x.id === id);
   const tripPlans = useMemo(() => plans.filter((p) => p.tripId === id).sort(comparePlans), [plans, id]);
 
   const groups = useMemo(() => {
@@ -47,10 +52,10 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
         <div className="empty-emoji" aria-hidden="true">
           🗺️
         </div>
-        <h2>Trip not found</h2>
-        <p className="muted">It may have been deleted, or the link is incomplete.</p>
+        <h2>{t.trip.notFound}</h2>
+        <p className="muted">{t.trip.notFoundHint}</p>
         <a className="btn primary" href="#/">
-          See all trips
+          {t.trip.seeAll}
         </a>
       </div>
     );
@@ -67,29 +72,34 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
 
   async function handleDeleteTrip() {
     if (!trip) return;
-    const ok = window.confirm(
-      `Delete "${trip.name}" and its ${tripPlans.length} plan(s) for everyone? This can't be undone.`,
-    );
+    const ok = await confirm({
+      title: t.trip.deleteTitle,
+      message: t.trip.deleteMessage(trip.name, tripPlans.length),
+      confirmLabel: t.trip.deleteTrip,
+      danger: true,
+    });
     if (!ok) return;
     navigate('/');
     const failure = await deleteTrip(trip.id);
-    if (failure) toast.error(`Couldn't delete the trip: ${failure}`);
-    else toast.success('Trip deleted');
+    if (failure) toast.error(t.trip.deleteFailed(failure));
+    else toast.success(t.trip.deleted);
   }
 
   async function handleDeletePlan(plan: Plan) {
-    if (!window.confirm(`Delete "${plan.title}"?`)) return;
+    const ok = await confirm({
+      title: t.trip.deletePlanTitle,
+      message: t.trip.deletePlanMessage(plan.title),
+      confirmLabel: t.common.delete,
+      danger: true,
+    });
+    if (!ok) return;
     const failure = await deletePlan(plan.id);
-    if (failure) toast.error(`Couldn't delete: ${failure}`);
+    if (failure) toast.error(t.trip.deletePlanFailed(failure));
   }
 
   async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      toast.success('Link copied. Send it to your friends!');
-    } catch {
-      window.prompt('Copy this link:', window.location.href);
-    }
+    if (await copyText(window.location.href)) toast.success(t.trip.linkCopied);
+    else toast.error(t.trip.copyFailed);
   }
 
   const renderPlans = (list: Plan[]) =>
@@ -107,7 +117,7 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
   return (
     <>
       <a href="#/" className="back-link">
-        <Icon name="back" size={16} /> All trips
+        <Icon name="back" size={16} /> {t.trip.back}
       </a>
 
       <section className="hero" style={{ background: coverFor(trip.id) }}>
@@ -120,18 +130,18 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
           <h1>{trip.name}</h1>
           <p className="hero-dates">
             <Icon name="calendar" size={15} /> {formatDateRange(trip.startDate, trip.endDate)}
-            {tripDays.size > 0 && ` · ${tripDays.size} ${tripDays.size === 1 ? 'day' : 'days'}`}
+            {tripDays.size > 0 && ` · ${t.common.days(tripDays.size)}`}
           </p>
           {trip.description && <p className="hero-description">{trip.description}</p>}
         </div>
         <div className="hero-actions">
           <button type="button" className="btn glass" onClick={() => void copyLink()}>
-            <Icon name="link" size={16} /> <span className="hide-sm">Share link</span>
+            <Icon name="link" size={16} /> <span className="hide-sm">{t.trip.shareLink}</span>
           </button>
-          <button type="button" className="btn glass" onClick={() => setEditingTrip('trip')} aria-label="Edit trip">
-            <Icon name="edit" size={16} /> <span className="hide-sm">Edit</span>
+          <button type="button" className="btn glass" onClick={() => setEditingTrip('trip')} aria-label={t.trip.editTrip}>
+            <Icon name="edit" size={16} /> <span className="hide-sm">{t.common.edit}</span>
           </button>
-          <button type="button" className="btn glass" onClick={() => void handleDeleteTrip()} aria-label="Delete trip">
+          <button type="button" className="btn glass" onClick={() => void handleDeleteTrip()} aria-label={t.trip.deleteTrip}>
             <Icon name="trash" size={16} />
           </button>
         </div>
@@ -142,14 +152,14 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
           <Icon name="list" />
           <div>
             <strong>{tripPlans.length}</strong>
-            <span>{tripPlans.length === 1 ? 'plan' : 'plans'}</span>
+            <span>{t.common.planWord(tripPlans.length)}</span>
           </div>
         </div>
         <div className="stat">
           <Icon name="wallet" />
           <div>
             <strong>{formatMoney(total)}</strong>
-            <span>estimated total</span>
+            <span>{t.trip.estimatedTotal}</span>
           </div>
         </div>
         <div className="stat">
@@ -157,21 +167,21 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
           <div>
             <strong>{people.length}</strong>
             <span className="stat-names" title={people.join(', ')}>
-              {people.length ? people.join(', ') : trip.members.length ? 'members' : 'contributors'}
+              {people.length ? people.join(', ') : trip.members.length ? t.trip.membersWord : t.trip.contributorsWord}
             </span>
           </div>
         </div>
       </section>
 
-      <nav className="tabs" aria-label="Trip sections">
+      <nav className="tabs" aria-label={t.trip.sections}>
         <a href={tripPath(trip.id)} className="tab" aria-current={tab === 'plans' ? 'page' : undefined}>
-          <Icon name="calendar" size={16} /> Plans
+          <Icon name="calendar" size={16} /> {t.trip.tabPlans}
         </a>
         <a href={tripPath(trip.id, 'deposits')} className="tab" aria-current={tab === 'deposits' ? 'page' : undefined}>
-          <Icon name="wallet" size={16} /> Deposits
+          <Icon name="wallet" size={16} /> {t.trip.tabDeposits}
         </a>
         <a href={tripPath(trip.id, 'money')} className="tab" aria-current={tab === 'money' ? 'page' : undefined}>
-          <Icon name="split" size={16} /> Split costs
+          <Icon name="split" size={16} /> {t.trip.tabSplit}
         </a>
       </nav>
 
@@ -187,14 +197,14 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
       ) : (
         <>
           <div className="toolbar">
-            <div className="chip-group" role="group" aria-label="Filter by category">
+            <div className="chip-group" role="group" aria-label={t.trip.filterByCategory}>
               <button
                 type="button"
                 className={`chip ${filter === 'all' ? 'is-active' : ''}`}
                 aria-pressed={filter === 'all'}
                 onClick={() => setFilter('all')}
               >
-                All <span className="chip-count">{tripPlans.length}</span>
+                {t.trip.all} <span className="chip-count">{tripPlans.length}</span>
               </button>
               {CATEGORIES.filter((c) => categoryCounts.has(c.id)).map((c) => (
                 <button
@@ -205,28 +215,29 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
                   style={{ '--c': c.color } as CSSProperties}
                   onClick={() => setFilter(filter === c.id ? 'all' : c.id)}
                 >
-                  <span aria-hidden="true">{c.emoji}</span> {c.label} <span className="chip-count">{categoryCounts.get(c.id)}</span>
+                  <span aria-hidden="true">{c.emoji}</span> {t.categories[c.id]}{' '}
+                  <span className="chip-count">{categoryCounts.get(c.id)}</span>
                 </button>
               ))}
             </div>
             <button type="button" className="btn primary" onClick={() => setPlanDialog({})}>
-              <Icon name="plus" /> Add plan
+              <Icon name="plus" /> {t.trip.addPlan}
             </button>
           </div>
-    
+
           {tripPlans.length === 0 && groups.days.length === 0 && (
             <div className="empty">
               <div className="empty-emoji" aria-hidden="true">
                 ✨
               </div>
-              <h2>No plans yet</h2>
-              <p className="muted">Add the first idea: a place to see, food to try, or how to get there.</p>
+              <h2>{t.trip.noPlans}</h2>
+              <p className="muted">{t.trip.noPlansHint}</p>
               <button type="button" className="btn primary" onClick={() => setPlanDialog({})}>
-                <Icon name="plus" /> Add plan
+                <Icon name="plus" /> {t.trip.addPlan}
               </button>
             </div>
           )}
-    
+
           <div className="days">
             {groups.days.map(({ date, plans: dayPlans }) => {
               const subtotal = sumCost(dayPlans);
@@ -235,44 +246,46 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
                   <header className="day-header">
                     <div>
                       <h3>
-                        {tripDays.has(date) && <span className="day-number">Day {diffDays(trip.startDate, date) + 1}</span>}
+                        {tripDays.has(date) && (
+                          <span className="day-number">{t.common.dayN(diffDays(trip.startDate, date) + 1)}</span>
+                        )}
                         {formatDay(date)}
                       </h3>
                       {subtotal > 0 && <span className="muted small">{formatMoney(subtotal)}</span>}
                     </div>
                     <button type="button" className="btn ghost sm" onClick={() => setPlanDialog({ date })}>
-                      <Icon name="plus" size={16} /> Add
+                      <Icon name="plus" size={16} /> {t.common.add}
                     </button>
                   </header>
                   {dayPlans.length > 0 ? (
                     <div className="plan-list">{renderPlans(dayPlans)}</div>
                   ) : (
                     <button type="button" className="day-empty" onClick={() => setPlanDialog({ date })}>
-                      Nothing planned yet. Add something.
+                      {t.trip.dayEmpty}
                     </button>
                   )}
                 </section>
               );
             })}
-    
+
             {(groups.ideas.length > 0 || (filter === 'all' && tripPlans.length > 0)) && (
               <section className="day day-ideas">
                 <header className="day-header">
                   <div>
                     <h3>
-                      <Icon name="bulb" size={18} /> Ideas, no date yet
+                      <Icon name="bulb" size={18} /> {t.trip.ideas}
                     </h3>
                     {sumCost(groups.ideas) > 0 && <span className="muted small">{formatMoney(sumCost(groups.ideas))}</span>}
                   </div>
                   <button type="button" className="btn ghost sm" onClick={() => setPlanDialog({ date: '' })}>
-                    <Icon name="plus" size={16} /> Add idea
+                    <Icon name="plus" size={16} /> {t.trip.addIdea}
                   </button>
                 </header>
                 {groups.ideas.length > 0 ? (
                   <div className="plan-list">{renderPlans(groups.ideas)}</div>
                 ) : (
                   <button type="button" className="day-empty" onClick={() => setPlanDialog({ date: '' })}>
-                    Not sure when yet? Drop the idea here.
+                    {t.trip.ideasEmpty}
                   </button>
                 )}
               </section>

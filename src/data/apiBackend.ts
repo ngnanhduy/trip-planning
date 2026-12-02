@@ -1,3 +1,4 @@
+import { messages } from '../i18n';
 import type { Backend } from './backend';
 import { emptyTables, type Row, type TableName, type Tables } from './schema';
 
@@ -5,6 +6,8 @@ interface ApiResponse<T> {
   ok?: boolean;
   data?: T;
   error?: string;
+  /** Identifies a known error (see `serverErrors` in src/i18n). */
+  code?: string;
 }
 
 /** Talks to this app's own server API (api/data.ts → Postgres, api/upload.ts → Vercel Blob). */
@@ -51,11 +54,12 @@ export class ApiBackend implements Backend {
   }
 
   private async call<T>(url: string, init: RequestInit): Promise<T> {
+    const t = messages();
     let res: Response;
     try {
       res = await fetch(url, { ...init, cache: 'no-store' });
     } catch {
-      throw new Error("Couldn't reach the server. Check your internet connection.");
+      throw new Error(t.network.offline);
     }
     let json: ApiResponse<T> | null = null;
     try {
@@ -66,13 +70,18 @@ export class ApiBackend implements Backend {
     if (!json) {
       throw new Error(
         res.status === 404
-          ? `The API was not found at ${url}. Is the app deployed on Vercel (or running with npm run dev)?`
+          ? t.network.apiNotFound(url)
           : res.status === 413
-            ? 'That file is too large.'
-            : `Server error (HTTP ${res.status}).`,
+            ? t.network.tooLarge
+            : t.network.serverError(res.status),
       );
     }
-    if (!res.ok || !json.ok) throw new Error(json.error || `Server error (HTTP ${res.status}).`);
+    if (!res.ok || !json.ok) {
+      // Known errors come with a code, so they can be shown in the user's language.
+      const known: Record<string, string> = t.serverErrors;
+      const translated = json.code && Object.hasOwn(known, json.code) ? known[json.code] : '';
+      throw new Error(translated || json.error || t.network.serverError(res.status));
+    }
     return json.data as T;
   }
 }

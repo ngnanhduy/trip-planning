@@ -1,3 +1,5 @@
+import { messages } from '../i18n';
+
 const MAX_DIMENSION = 1600; // px: plenty to read a receipt or scan a QR code
 const JPEG_QUALITY = 0.85;
 const KEEP_AS_IS_BYTES = 500_000;
@@ -14,7 +16,7 @@ export async function prepareImage(file: File): Promise<Blob> {
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch {
-    throw new Error(`Can't read "${file.name}". Please choose a JPG or PNG photo.`);
+    throw new Error(messages().photos.cantRead(file.name));
   }
   const scale = Math.min(1, MAX_DIMENSION / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
@@ -24,14 +26,14 @@ export async function prepareImage(file: File): Promise<Blob> {
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Your browser cannot process images.');
+  if (!ctx) throw new Error(messages().photos.noCanvas);
   ctx.fillStyle = '#ffffff'; // transparent PNG areas become white instead of black
   ctx.fillRect(0, 0, width, height);
   ctx.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY));
-  if (!blob) throw new Error(`Couldn't process "${file.name}".`);
+  if (!blob) throw new Error(messages().photos.cantProcess(file.name));
   return blob;
 }
 
@@ -44,7 +46,7 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('Could not read the image.'));
+    reader.onerror = () => reject(new Error(messages().photos.readFailed));
     reader.readAsDataURL(blob);
   });
 }

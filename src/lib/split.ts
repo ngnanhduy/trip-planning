@@ -1,4 +1,5 @@
 import { FUND_ID, type Deposits, type Member, type Plan } from '../data/types';
+import { messages } from '../i18n';
 import { formatMoney, MONEY_DECIMALS } from './format';
 
 /**
@@ -207,33 +208,35 @@ export function plansUsingMember(memberId: string, plans: Plan[]): { paid: Plan[
   };
 }
 
-const joinAnd = (parts: string[]) =>
-  parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+const joinAnd = (parts: string[], and: string) =>
+  parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} ${and} ${parts[parts.length - 1]}`;
 
 /** Explains why a member can't be removed (plans or deposits refer to them), or returns null when they can. */
 export function memberInUseMessage(member: Member, plans: Plan[], deposits?: Deposits): string | null {
+  const { common, members } = messages();
+  const t = members.inUse;
   const { paid, split } = plansUsingMember(member.id, plans);
   const all = [...paid, ...split];
   const reasons: string[] = [];
   const fixes: string[] = [];
   if (all.length) {
     const titles = all.slice(0, 2).map((p) => `"${p.title}"`);
-    const more = all.length > 2 ? ` and ${all.length - 2} more` : '';
-    const role = paid.length ? (split.length ? 'paid for or shares' : 'paid for') : 'shares';
+    const more = all.length > 2 ? t.more(all.length - 2) : '';
+    const role = paid.length ? (split.length ? t.paidOrShares : t.paid) : t.shares;
     reasons.push(`${role} ${titles.join(', ')}${more}`);
-    fixes.push(`change ${all.length === 1 ? 'that plan' : 'those plans'}`);
+    fixes.push(t.fixPlans(all.length));
   }
   const deposit = deposits?.amounts[member.id] ?? 0;
   if (deposit > 0) {
-    reasons.push(`has a ${formatMoney(deposit)} deposit`);
-    fixes.push('set their deposit to 0');
+    reasons.push(t.deposit(formatMoney(deposit)));
+    fixes.push(t.fixDeposit);
   }
   if (deposits?.holder === member.id) {
-    reasons.push('holds the deposits');
-    fixes.push('choose someone else to hold the money');
+    reasons.push(t.holder);
+    fixes.push(t.fixHolder);
   }
   if (reasons.length === 0) return null;
-  return `${member.name} ${joinAnd(reasons)}. First ${joinAnd(fixes)}, then remove them.`;
+  return t.sentence(member.name, joinAnd(reasons, common.and), joinAnd(fixes, common.and));
 }
 
 /** Stable colour for a member's avatar. */

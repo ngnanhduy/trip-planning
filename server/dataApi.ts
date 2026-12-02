@@ -119,7 +119,7 @@ async function update(db: Database, table: TableName, row: Row) {
   });
   const results = await db.run(queries);
   if (results[results.length - 1].length === 0) {
-    throw new HttpError(404, 'This item no longer exists. Someone may have deleted it.');
+    throw new HttpError(404, 'This item no longer exists. Someone may have deleted it.', 'item_gone');
   }
   if (tracksImages) {
     const kept = new Set(parseImageList(row[IMAGES_COLUMN]));
@@ -185,8 +185,8 @@ function parseIds(value: unknown): string[] {
 /** Turns Postgres constraint errors into messages people understand. */
 function friendlyDbError(err: unknown): never {
   const code = (err as { code?: string } | null)?.code;
-  if (code === '23505') throw new HttpError(409, 'An item with this id already exists.');
-  if (code === '23503') throw new HttpError(409, 'This trip no longer exists. Someone may have deleted it.');
+  if (code === '23505') throw new HttpError(409, 'An item with this id already exists.', 'duplicate_id');
+  if (code === '23503') throw new HttpError(409, 'This trip no longer exists. Someone may have deleted it.', 'trip_gone');
   throw err;
 }
 
@@ -201,7 +201,7 @@ export function handleDataRequest(request: Request): Promise<Response> {
     if (request.method === 'GET') return json(200, { ok: true, data: await readAll(db) });
 
     const text = await request.text();
-    if (text.length > MAX_BODY_BYTES) throw new HttpError(413, 'Request is too large.');
+    if (text.length > MAX_BODY_BYTES) throw new HttpError(413, 'Request is too large.', 'request_too_large');
     let body: Record<string, unknown>;
     try {
       body = JSON.parse(text) as Record<string, unknown>;

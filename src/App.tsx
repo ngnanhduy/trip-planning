@@ -1,22 +1,22 @@
-import { backendMode } from './config';
+import { useEffect } from 'react';
+import { backendMode, config } from './config';
 import { Header } from './components/Header';
 import { TripList } from './components/TripList';
 import { TripView } from './components/TripView';
+import { useI18n } from './i18n';
 import { useHashRoute } from './lib/hooks';
+import { ConfirmProvider } from './state/confirm';
 import { DataProvider, useData } from './state/DataContext';
 import { ToastProvider } from './state/toast';
 
 function SetupHint() {
+  const { t } = useI18n();
   if (backendMode !== 'api') return null;
-  return (
-    <p className="muted small">
-      On Vercel: open your project → <b>Storage</b> → connect a <b>Supabase</b> database, then redeploy. Running locally:
-      put <code>DATABASE_URL</code> in <code>.env.local</code> and restart <code>npm run dev</code>.
-    </p>
-  );
+  return <p className="muted small">{t.app.setupHint}</p>;
 }
 
 function Content() {
+  const { t } = useI18n();
   const route = useHashRoute();
   const { loaded, error, refresh } = useData();
 
@@ -26,11 +26,11 @@ function Content() {
         <div className="empty-emoji" aria-hidden="true">
           ⚠️
         </div>
-        <h2>Couldn't load trips</h2>
+        <h2>{t.app.loadFailed}</h2>
         <p className="error-text">{error}</p>
         <SetupHint />
         <button type="button" className="btn primary" onClick={() => void refresh()}>
-          Try again
+          {t.common.tryAgain}
         </button>
       </div>
     );
@@ -40,7 +40,7 @@ function Content() {
     return (
       <div className="loading">
         <div className="spinner" aria-hidden="true" />
-        <span className="muted">Loading trips…</span>
+        <span className="muted">{t.app.loading}</span>
       </div>
     );
   }
@@ -49,22 +49,28 @@ function Content() {
 }
 
 export default function App() {
+  // Reading the language here re-renders the whole app when it changes, including dates and amounts.
+  const { t } = useI18n();
+  const title = config.appTitle || t.appTitle;
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+
   return (
     <ToastProvider>
-      <DataProvider>
-        <Header />
-        {backendMode === 'local' && (
-          <div className="banner">
-            <div className="container">
-              <b>Demo mode:</b> trips are saved only in this browser. To use the shared database, add{' '}
-              <code>DATABASE_URL</code> to <code>.env.local</code> (see README.md).
+      <ConfirmProvider>
+        <DataProvider>
+          <Header />
+          {backendMode === 'local' && (
+            <div className="banner">
+              <div className="container">{t.app.demoBanner}</div>
             </div>
-          </div>
-        )}
-        <main className="container main">
-          <Content />
-        </main>
-      </DataProvider>
+          )}
+          <main className="container main">
+            <Content />
+          </main>
+        </DataProvider>
+      </ConfirmProvider>
     </ToastProvider>
   );
 }

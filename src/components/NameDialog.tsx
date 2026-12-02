@@ -1,8 +1,11 @@
 import { useState, type FormEvent } from 'react';
+import { useI18n } from '../i18n';
 import { useUserName } from '../state/userName';
+import { Icon } from './Icon';
 import { Modal } from './Modal';
 
 export function NameDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
   const [name, setName] = useUserName();
   const [value, setValue] = useState(name);
 
@@ -14,19 +17,28 @@ export function NameDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal title="What's your name?" onClose={onClose} size="sm">
+    <Modal title={t.nameDialog.title} onClose={onClose} size="sm">
       <form onSubmit={submit} className="form">
-        <p className="muted">Shown next to the plans you add, so your friends know who suggested what.</p>
+        <p className="muted">{t.nameDialog.hint}</p>
         <label className="field">
-          <span>Your name</span>
-          <input autoFocus value={value} onChange={(e) => setValue(e.target.value)} placeholder="e.g. Duy" maxLength={40} />
+          <span>{t.common.yourName}</span>
+          <span className="input-wrap has-icon">
+            <Icon name="user" size={16} className="input-icon" />
+            <input
+              autoFocus
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              placeholder={t.common.namePlaceholder}
+              maxLength={40}
+            />
+          </span>
         </label>
         <div className="form-actions">
           <button type="button" className="btn ghost" onClick={onClose}>
-            Cancel
+            {t.common.cancel}
           </button>
           <button type="submit" className="btn primary" disabled={!value.trim()}>
-            Save
+            {t.common.save}
           </button>
         </div>
       </form>

@@ -1,22 +1,35 @@
 import { config } from '../config';
+import { intlLocale, messages } from '../i18n';
 
 /** Decimal places used for amounts in the configured currency (VND has none). */
 export const MONEY_DECIMALS = ['VND', 'JPY', 'KRW', 'IDR'].includes(config.currency) ? 0 : 2;
 
-let moneyFormat: Intl.NumberFormat | null = null;
-try {
-  moneyFormat = new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency: config.currency,
-    maximumFractionDigits: MONEY_DECIMALS,
-  });
-} catch {
-  moneyFormat = null; // unknown currency code — fall back to plain numbers
+/** One formatter per language; null when the currency code is unknown (plain numbers then). */
+const moneyFormats = new Map<string, Intl.NumberFormat | null>();
+
+function moneyFormat(locale: string): Intl.NumberFormat | null {
+  if (!moneyFormats.has(locale)) {
+    let format: Intl.NumberFormat | null = null;
+    try {
+      format = new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency: config.currency,
+        maximumFractionDigits: MONEY_DECIMALS,
+      });
+    } catch {
+      /* unknown currency code */
+    }
+    moneyFormats.set(locale, format);
+  }
+  return moneyFormats.get(locale) ?? null;
 }
 
+/** "150.000 ₫" in Vietnamese, "₫150,000" in English. */
 export function formatMoney(amount: number): string {
-  if (moneyFormat) return moneyFormat.format(amount);
-  return `${amount.toLocaleString()} ${config.currency}`;
+  const locale = intlLocale();
+  const format = moneyFormat(locale);
+  if (format) return format.format(amount);
+  return `${amount.toLocaleString(locale)} ${config.currency}`;
 }
 
 /** Reads a cost cell: "150000", "150,000", "1.500.000 ₫", "12.5" → number. */
@@ -31,12 +44,13 @@ export function parseCost(value: string): number | null {
 }
 
 export function relativeTime(timestamp: number, now: number): string {
+  const t = messages().time;
   const s = Math.max(0, Math.round((now - timestamp) / 1000));
-  if (s < 10) return 'just now';
-  if (s < 60) return `${s}s ago`;
+  if (s < 10) return t.justNow;
+  if (s < 60) return t.secondsAgo(s);
   const m = Math.round(s / 60);
-  if (m < 60) return `${m} min ago`;
-  return new Date(timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  if (m < 60) return t.minutesAgo(m);
+  return new Date(timestamp).toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit' });
 }
 
 const ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
@@ -49,5 +63,5 @@ export function newId(prefix: string): string {
 
 export function errorMessage(err: unknown): string {
   if (err instanceof Error) return err.message;
-  return typeof err === 'string' ? err : 'Something went wrong';
+  return typeof err === 'string' ? err : messages().common.somethingWentWrong;
 }

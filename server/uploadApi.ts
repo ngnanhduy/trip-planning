@@ -25,17 +25,16 @@ export function handleUploadRequest(request: Request): Promise<Response> {
   return respond('api/upload', async () => {
     if (request.method !== 'POST') throw new HttpError(405, 'Method not allowed.');
     const store = getImageStore();
-    if (!store) throw new HttpError(503, 'Photo storage is not connected (no Vercel Blob store).');
+    if (!store) throw new HttpError(503, 'Photo storage is not connected (no Vercel Blob store).', 'no_photo_storage');
 
-    if (Number(request.headers.get('content-length') ?? 0) > MAX_UPLOAD_BYTES) {
-      throw new HttpError(413, 'Photo is too large (max 4 MB).');
-    }
+    const tooLarge = () => new HttpError(413, 'Photo is too large (max 4 MB).', 'photo_too_large');
+    if (Number(request.headers.get('content-length') ?? 0) > MAX_UPLOAD_BYTES) throw tooLarge();
     const body = await request.arrayBuffer();
     if (body.byteLength === 0) throw new HttpError(400, 'Empty upload.');
-    if (body.byteLength > MAX_UPLOAD_BYTES) throw new HttpError(413, 'Photo is too large (max 4 MB).');
+    if (body.byteLength > MAX_UPLOAD_BYTES) throw tooLarge();
 
     const format = FORMATS.find((f) => f.matches(new Uint8Array(body, 0, Math.min(16, body.byteLength))));
-    if (!format) throw new HttpError(415, 'Only JPG, PNG, WebP or GIF images can be uploaded.');
+    if (!format) throw new HttpError(415, 'Only JPG, PNG, WebP or GIF images can be uploaded.', 'bad_image_type');
 
     const month = new Date().toISOString().slice(0, 7);
     const url = await store.save(`photos/${month}/photo.${format.ext}`, body, format.type);

@@ -14,12 +14,25 @@
   --danger-soft: #fdeee7;
   --warning-bg: #fff6dc;
   --warning-text: #6b4e00;
+  --danger-contrast: #ffffff;
   --shadow: 0 1px 2px rgb(30 40 35 / 0.06), 0 4px 16px rgb(30 40 35 / 0.06);
   --shadow-lg: 0 10px 40px rgb(20 30 25 / 0.18);
+  --shadow-pop: 0 14px 36px -10px rgb(20 30 25 / 0.28), 0 2px 8px rgb(20 30 25 / 0.08);
   --radius: 14px;
-  --radius-sm: 9px;
+  --radius-sm: 10px;
+  /* form controls */
+  --input-bg: #faf9f6;
+  --input-border: #dcd7cb;
+  --input-border-hover: #c3bcac;
+  --ring: color-mix(in srgb, var(--accent) 20%, transparent);
+  --hover-bg: color-mix(in srgb, var(--text) 6%, transparent);
+  --popover-bg: #ffffff;
+  --scroll-thumb: rgb(29 38 33 / 0.22);
+  --scroll-thumb-hover: rgb(29 38 33 / 0.4);
 
   color-scheme: light;
+  accent-color: var(--accent);
+  -webkit-tap-highlight-color: transparent;
   font-family:
     'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif,
     'Apple Color Emoji', 'Segoe UI Emoji';
@@ -45,8 +58,16 @@
     --danger-soft: #3a2119;
     --warning-bg: #3a3014;
     --warning-text: #f3dc9b;
+    --danger-contrast: #2a0f05;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.2);
     --shadow-lg: 0 10px 40px rgb(0 0 0 / 0.5);
+    --shadow-pop: 0 14px 36px -10px rgb(0 0 0 / 0.7), 0 2px 8px rgb(0 0 0 / 0.35);
+    --input-bg: #151a17;
+    --input-border: #34403a;
+    --input-border-hover: #4a5851;
+    --popover-bg: #1f2622;
+    --scroll-thumb: rgb(231 236 233 / 0.18);
+    --scroll-thumb-hover: rgb(231 236 233 / 0.34);
     color-scheme: dark;
   }
 }
@@ -91,6 +112,44 @@ textarea {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+::selection {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+/* ── Scrollbars ────────────────────────────────────────────────────────── */
+/* Slim rounded thumb on a clear track (Chrome, Edge, Safari). */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  min-height: 40px;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-color: var(--scroll-thumb);
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scroll-thumb-hover);
+}
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--muted);
+}
+/* Firefox ignores the rules above. (Chrome would stop using them if these were set for it too.) */
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
 }
 .muted {
   color: var(--muted);
@@ -145,8 +204,19 @@ textarea {
   transform: translateY(1px);
 }
 .btn:disabled {
-  opacity: 0.6;
-  cursor: progress;
+  opacity: 0.55;
+  cursor: default;
+}
+.btn:disabled:active {
+  transform: none;
+}
+.btn.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--danger-contrast);
+}
+.btn.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 86%, var(--text));
 }
 .btn.primary {
   background: var(--accent);
@@ -278,6 +348,31 @@ textarea {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.lang-switch {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.lang-switch button {
+  padding: 4px 8px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.lang-switch button:hover {
+  color: var(--text);
+}
+.lang-switch button.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .spin {
   animation: spin 0.9s linear infinite;
@@ -751,6 +846,11 @@ textarea {
 }
 
 /* ── Members & cost splitting ──────────────────────────────────────────── */
+.avatar.is-empty {
+  --size: 22px;
+  background: transparent;
+  border: 1.5px dashed var(--input-border-hover);
+}
 .avatar {
   --c: var(--accent);
   --size: 26px;
@@ -778,22 +878,32 @@ textarea {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding-left: 6px;
-  border: 1px solid var(--border);
+  padding-left: 7px;
+  border: 1px solid var(--input-border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--input-bg);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    background-color 0.15s;
+}
+.member-edit:hover {
+  border-color: var(--input-border-hover);
 }
 .field .member-edit input {
+  min-height: 38px;
   padding: 7px 4px;
   border: none;
   background: transparent;
 }
 .field .member-edit input:focus {
   box-shadow: none;
+  background: transparent;
 }
 .member-edit:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  background: var(--surface);
+  box-shadow: 0 0 0 4px var(--ring);
 }
 .member-add {
   display: flex;
@@ -801,6 +911,9 @@ textarea {
 }
 .member-add input {
   flex: 1;
+}
+.member-add .btn {
+  border-radius: var(--radius-sm);
 }
 .field-note {
   font-size: 0.84rem;
@@ -914,21 +1027,8 @@ textarea {
   gap: 2px;
 }
 .deposit-amount input {
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-.deposit-amount input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
-}
-.deposit-amount input[aria-invalid='true'] {
-  border-color: var(--danger);
 }
 .deposit-amount small {
   font-size: 0.78rem;
@@ -1315,7 +1415,7 @@ textarea {
   gap: 6px;
   min-width: 0;
 }
-.field > span {
+.field > span:not(.input-wrap) {
   font-size: 0.84rem;
   font-weight: 650;
 }
@@ -1324,27 +1424,505 @@ textarea {
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
-.field input,
-.field select,
-.field textarea {
+
+/* ── Inputs ────────────────────────────────────────────────────────────── */
+/* Text boxes, and the custom dropdown / date / time boxes (`.control`), share one look. */
+.control,
+.field :where(input:not([type='file']), textarea),
+.deposit-amount input {
   width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--input-border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--input-bg);
+  color: var(--text);
+  line-height: 1.5;
   transition:
     border-color 0.15s,
-    box-shadow 0.15s;
+    box-shadow 0.15s,
+    background-color 0.15s;
 }
-.field textarea {
-  resize: vertical;
+.control:hover,
+.field :where(input:not([type='file']), textarea):hover,
+.deposit-amount input:hover {
+  border-color: var(--input-border-hover);
 }
-.field input:focus,
-.field select:focus,
-.field textarea:focus {
+.control:focus,
+.control.is-open,
+.field :where(input:not([type='file']), textarea):focus,
+.deposit-amount input:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  background: var(--surface);
+  box-shadow: 0 0 0 4px var(--ring);
+}
+.field :where(input, textarea)[aria-invalid='true'],
+.deposit-amount input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.field :where(input, textarea)[aria-invalid='true']:focus,
+.deposit-amount input[aria-invalid='true']:focus {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 20%, transparent);
+}
+/* Grows with what's typed (where supported), from 3 lines up to half the screen. */
+.field textarea {
+  min-height: calc(4.5em + 18px);
+  max-height: 50vh;
+  resize: vertical;
+  field-sizing: content;
+}
+/* Browser autofill: keep our colors instead of a yellow or blue box. */
+.field input:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  box-shadow: 0 0 0 100px var(--input-bg) inset;
+  caret-color: var(--text);
+}
+.field input:-webkit-autofill:focus {
+  box-shadow:
+    0 0 0 100px var(--surface) inset,
+    0 0 0 4px var(--ring);
+}
+
+/* An icon before the text and/or a unit after it. */
+.input-wrap {
+  position: relative;
+  display: block;
+}
+.input-icon,
+.input-suffix {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.input-icon {
+  left: 13px;
+  color: var(--muted);
+  transition: color 0.15s;
+}
+.input-wrap:focus-within .input-icon {
+  color: var(--accent);
+}
+.input-suffix {
+  right: 12px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--hover-bg);
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.field .input-wrap.has-icon > input {
+  padding-left: 38px;
+}
+.field .input-wrap.has-suffix > input {
+  padding-right: 64px;
+}
+
+/* ── Dropdowns, date & time pickers ────────────────────────────────────── */
+.select-trigger,
+.picker-trigger {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  text-align: left;
+  user-select: none;
+}
+.select-icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.select-value,
+.picker-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.select-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.is-placeholder {
+  color: var(--muted);
+  opacity: 0.85;
+}
+.select-chevron,
+.picker-chevron {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--muted);
+  transition:
+    transform 0.2s ease,
+    color 0.15s;
+}
+.is-open > .select-chevron,
+.is-open > .picker-chevron {
+  transform: rotate(180deg);
+  color: var(--accent);
+}
+.picker {
+  position: relative;
+}
+.picker-icon {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: color 0.15s;
+}
+.picker:focus-within .picker-icon,
+.is-open > .picker-icon {
+  color: var(--accent);
+}
+/* The time box is a real text input, so its icon sits on top of it. */
+.picker > .picker-icon {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.field .picker-input {
+  padding-left: 38px;
+  font-variant-numeric: tabular-nums;
+}
+.field .picker.has-clear .picker-input {
+  padding-right: 38px;
+}
+.picker-clear {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.picker-clear:hover {
+  background: var(--hover-bg);
+  color: var(--text);
+}
+.picker.has-clear .picker-chevron {
+  visibility: hidden;
+}
+
+/* Floating panel (rendered at the end of <body>, see Popover.tsx). */
+.popover {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 80;
+  max-height: min(var(--popover-max, 70vh), var(--avail, 70vh));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--popover-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-pop);
+  animation: pop-in 0.14s ease-out;
+}
+.popover[data-side='top'] {
+  --pop-from: 6px;
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--pop-from, -6px)) scale(0.98);
+  }
+}
+.listbox {
+  --popover-max: 296px;
+  padding: 5px;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 0.92rem;
+  cursor: pointer;
+  user-select: none;
+}
+.option.is-active {
+  background: var(--hover-bg);
+}
+.option[aria-selected='true'] {
+  color: color-mix(in srgb, var(--accent) 85%, var(--text));
+  font-weight: 650;
+}
+.option-icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.option[aria-selected='true'] .option-icon {
+  color: inherit;
+}
+.option-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.option-hint {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.option-check {
+  visibility: hidden;
+  color: var(--accent);
+}
+.option[aria-selected='true'] .option-check {
+  visibility: visible;
+}
+
+/* Calendar */
+.calendar {
+  --popover-max: 100vh;
+  width: min(304px, calc(100vw - 16px));
+  padding: 10px 12px 12px;
+}
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.cal-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.cal-title::first-letter {
+  text-transform: uppercase; /* "tháng 12 năm 2026" → "Tháng 12 năm 2026" */
+}
+.cal-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+.cal-weekday {
+  padding: 6px 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+.cal-cell {
+  display: grid;
+  place-items: center;
+  height: 38px;
+  margin: 1px 0;
+}
+/* The trip's dates, as a band joining start and end. */
+.cal-cell.in-range {
+  background: var(--accent-soft);
+}
+.cal-cell.in-range:first-child {
+  border-radius: 999px 0 0 999px;
+}
+.cal-cell.in-range:last-child {
+  border-radius: 0 999px 999px 0;
+}
+.cal-cell.range-start {
+  border-radius: 0;
+  background: linear-gradient(to right, transparent 50%, var(--accent-soft) 50%);
+}
+.cal-cell.range-end {
+  border-radius: 0;
+  background: linear-gradient(to left, transparent 50%, var(--accent-soft) 50%);
+}
+.cal-day {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+.cal-day:hover {
+  background: var(--hover-bg);
+}
+.cal-day.is-outside {
+  color: var(--muted);
+  opacity: 0.6;
+}
+.cal-day.is-today {
+  color: var(--accent);
+  font-weight: 800;
+}
+.cal-day.is-today::after {
+  content: '';
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 999px;
+  background: currentColor;
+}
+.cal-cell.range-start .cal-day,
+.cal-cell.range-end .cal-day {
+  background: color-mix(in srgb, var(--accent) 24%, var(--popover-bg));
+  font-weight: 650;
+}
+.cal-day.is-other-end {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  font-weight: 650;
+}
+.cal-cell[aria-selected='true'] .cal-day {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 700;
+  opacity: 1;
+}
+.cal-day[aria-disabled='true'] {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+.cal-day[aria-disabled='true']:hover {
+  background: transparent;
+}
+.cal-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+/* Time picker: an hour column and a minute column */
+.timepop {
+  --popover-max: 100vh;
+  padding: 10px 10px 12px;
+}
+.time-cols {
+  display: flex;
+}
+.time-col {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 84px;
+  padding: 0 4px;
+}
+.time-col + .time-col {
+  border-left: 1px solid var(--border);
+}
+.time-col-head {
+  padding: 2px 0 4px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.time-list {
+  position: relative; /* the options' offsetParent, for scrolling them into view */
+  height: 238px; /* 7 rows */
+  padding: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  /* rows fade out at the edges, like a wheel */
+  mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+}
+.time-list::-webkit-scrollbar {
+  display: none;
+}
+.time-list:focus {
+  outline: none;
+}
+.time-cell {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+.time-cell:hover {
+  background: var(--hover-bg);
+}
+.time-cell[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 700;
+}
+/* Where the arrow keys are, while a column has keyboard focus. */
+.time-list:focus-visible .time-cell.is-active {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.time-list:focus-visible .time-cell.is-active[aria-selected='true'] {
+  outline-color: var(--accent-contrast);
+  outline-offset: -4px;
+}
+.time-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+/* Phones: the box only opens the picker (no typing), and rows are bigger for fingers. */
+.field .picker-input[readonly] {
+  caret-color: transparent;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .time-list {
+    height: 280px;
+  }
+  .time-cell {
+    height: 40px;
+    font-size: 1.02rem;
+  }
+}
+.confirm-message {
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .form-error {
   padding: 10px 12px;
@@ -1459,5 +2037,11 @@ textarea {
   }
   .modal-body {
     padding-bottom: calc(22px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 420px) {
+  /* Side-by-side boxes get too narrow to show a date. */
+  .field-row {
+    grid-template-columns: 1fr;
   }
 }

@@ -4,7 +4,8 @@ const env = import.meta.env;
 const clean = (value: string | undefined) => (value ?? '').trim();
 
 export const config = {
-  appTitle: clean(env.VITE_APP_TITLE) || 'Đà Lạt Trip Planner',
+  /** Empty = the translated default title (`appTitle` in src/i18n). */
+  appTitle: clean(env.VITE_APP_TITLE),
   currency: clean(env.VITE_CURRENCY).toUpperCase() || 'VND',
   apiUrl: clean(env.VITE_API_URL) || '/api/data',
   uploadUrl: clean(env.VITE_UPLOAD_URL) || '/api/upload',

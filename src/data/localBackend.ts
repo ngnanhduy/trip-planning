@@ -1,3 +1,4 @@
+import { messages } from '../i18n';
 import { blobToDataUrl } from '../lib/images';
 import type { Backend } from './backend';
 import { CASCADE, IMMUTABLE_COLUMNS, emptyTables, type Row, type TableName, type Tables } from './schema';
@@ -17,7 +18,7 @@ export class LocalBackend implements Backend {
   async insert(table: TableName, row: Row): Promise<void> {
     await wait(250);
     const data = this.load();
-    if (data[table].some((r) => r.id === row.id)) throw new Error('An item with this id already exists.');
+    if (data[table].some((r) => r.id === row.id)) throw new Error(messages().serverErrors.duplicate_id);
     data[table].push({ ...row });
     this.save(data);
   }
@@ -26,7 +27,7 @@ export class LocalBackend implements Backend {
     await wait(250);
     const data = this.load();
     const index = data[table].findIndex((r) => r.id === row.id);
-    if (index < 0) throw new Error('This item no longer exists.');
+    if (index < 0) throw new Error(messages().serverErrors.item_gone);
     const existing = data[table][index];
     const next = { ...existing, ...row };
     for (const col of IMMUTABLE_COLUMNS) if (existing[col]) next[col] = existing[col];
@@ -64,7 +65,7 @@ export class LocalBackend implements Backend {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch {
-      throw new Error('Browser storage is full. In demo mode photos are kept in the browser; remove some, or connect the database.');
+      throw new Error(messages().network.storageFull);
     }
   }
 }
