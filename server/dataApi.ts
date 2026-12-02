@@ -1,7 +1,7 @@
 /**
  * JSON API used by the browser app (see src/data/apiBackend.ts).
  *
- *   GET  /api/data                                  → { ok, data: { Trips: Row[], Plans: Row[] } }
+ *   GET  /api/data                                  → { ok, data: { Trips: Row[], Plans: Row[], Votes: Row[] } }
  *   POST /api/data { action: 'insert', table, row } → { ok }
  *   POST /api/data { action: 'update', table, row } → { ok }   (row.id selects the row)
  *   POST /api/data { action: 'remove', table, ids } → { ok, data: { removed } }
@@ -183,10 +183,14 @@ function parseIds(value: unknown): string[] {
 }
 
 /** Turns Postgres constraint errors into messages people understand. */
-function friendlyDbError(err: unknown): never {
+function friendlyDbError(table: TableName, err: unknown): never {
   const code = (err as { code?: string } | null)?.code;
   if (code === '23505') throw new HttpError(409, 'An item with this id already exists.', 'duplicate_id');
-  if (code === '23503') throw new HttpError(409, 'This trip no longer exists. Someone may have deleted it.', 'trip_gone');
+  // The row's parent is gone: a plan's trip, or a vote's plan.
+  if (code === '23503' && table === 'Plans') {
+    throw new HttpError(409, 'This trip no longer exists. Someone may have deleted it.', 'trip_gone');
+  }
+  if (code === '23503') throw new HttpError(409, 'This item no longer exists. Someone may have deleted it.', 'item_gone');
   throw err;
 }
 
@@ -214,7 +218,7 @@ export function handleDataRequest(request: Request): Promise<Response> {
 
     if (action === 'remove') return json(200, { ok: true, data: await remove(db, table, parseIds(body.ids)) });
     const row = parseRow(table, body.row);
-    await (action === 'insert' ? insert(db, table, row) : update(db, table, row)).catch(friendlyDbError);
+    await (action === 'insert' ? insert(db, table, row) : update(db, table, row)).catch((err) => friendlyDbError(table, err));
     return json(200, { ok: true });
   });
 }

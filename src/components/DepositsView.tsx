@@ -8,6 +8,7 @@ import { computeSplit } from '../lib/split';
 import { useData } from '../state/DataContext';
 import { useToast } from '../state/toast';
 import { useUserName } from '../state/userName';
+import { AmountInput } from './AmountInput';
 import { Icon } from './Icon';
 import { MemberAvatar } from './MembersField';
 import { Select } from './Select';
@@ -155,10 +156,9 @@ export function DepositsView({ trip, plans, onEditMembers }: DepositsViewProps) 
             <div className="field">
               <span>{t.deposits.sameAmount}</span>
               <div className="member-add">
-                <input
-                  inputMode="decimal"
+                <AmountInput
                   value={fill}
-                  onChange={(e) => setFill(e.target.value)}
+                  onChange={setFill}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
@@ -185,11 +185,10 @@ export function DepositsView({ trip, plans, onEditMembers }: DepositsViewProps) 
                   {member.id === draft.holder && <span className="muted small">{t.deposits.holdsMoney}</span>}
                 </label>
                 <div className="deposit-amount">
-                  <input
+                  <AmountInput
                     id={`deposit-${member.id}`}
-                    inputMode="decimal"
                     value={text}
-                    onChange={(e) => edit((d) => ({ ...d, amounts: { ...d.amounts, [member.id]: e.target.value } }))}
+                    onChange={(amount) => edit((d) => ({ ...d, amounts: { ...d.amounts, [member.id]: amount } }))}
                     placeholder="0"
                     aria-invalid={bad}
                     maxLength={20}

@@ -75,6 +75,8 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
     if (p.date) dayCounts.set(p.date, (dayCounts.get(p.date) ?? 0) + 1);
   }
   const total = sumCost(tripPlans);
+  // Only plans on a day can be ticked off (ideas have no checkbox).
+  const visitedCount = tripPlans.filter((p) => p.date && p.visited).length;
 
   /** A different filter shows a different list of ideas: start it at page 1. */
   function changeFilter(next: CategoryId | 'all') {
@@ -164,7 +166,10 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
           <Icon name="list" />
           <div>
             <strong>{tripPlans.length}</strong>
-            <span>{t.common.planWord(tripPlans.length)}</span>
+            <span>
+              {t.common.planWord(tripPlans.length)}
+              {visitedCount > 0 && ` · ${t.trip.visitedCount(visitedCount)}`}
+            </span>
           </div>
         </div>
         <div className="stat">

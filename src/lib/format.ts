@@ -43,6 +43,14 @@ export function parseCost(value: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/**
+ * What a money box accepts, applied as you type or paste: digits only, plus "." and "," when the
+ * currency has decimals (parseCost works out which is which). VND has none, so "150.000" becomes "150000".
+ */
+export function cleanAmount(value: string): string {
+  return value.replace(MONEY_DECIMALS > 0 ? /[^\d.,]/g : /\D/g, '');
+}
+
 export function relativeTime(timestamp: number, now: number): string {
   const t = messages().time;
   const s = Math.max(0, Math.round((now - timestamp) / 1000));

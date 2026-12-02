@@ -118,6 +118,7 @@ export const en = {
     editTrip: 'Edit trip',
     deleteTrip: 'Delete trip',
     estimatedTotal: 'estimated total',
+    visitedCount: (n: number) => `${n} visited`,
     membersWord: 'members',
     contributorsWord: 'contributors',
     sections: 'Trip sections',
@@ -136,8 +137,17 @@ export const en = {
   },
 
   ideas: {
-    hint: 'Newest first.',
-    hintWithDays: 'Newest first. Know when? Use the calendar button to put an idea on a day.',
+    hint: 'Tap the heart on the places you want to go.',
+    hintWithDays: 'Tap the heart on the places you want to go. Know when? Use the calendar button to put an idea on a day.',
+    sortLabel: 'Sort ideas',
+    sortNewest: 'Newest',
+    sortVotes: 'Most votes',
+    wantToGo: 'Want to go',
+    vote: 'Vote: I want to go here',
+    unvote: 'Take back your vote',
+    voteAria: (title: string, n: number) => `Want to go to ${title} (${plural(n, 'vote', 'votes')})`,
+    voteNameHint: 'Votes show your name, so everyone can see who wants to go where.',
+    voteFailed: (error: string) => `Couldn't save your vote: ${error}`,
     pickDay: 'Pick a day',
     pickDayAria: (title: string) => `Pick a day for "${title}"`,
     free: 'free',
@@ -244,6 +254,10 @@ export const en = {
     editedBy: (name: string) => `· edited by ${name}`,
     editAria: (title: string) => `Edit ${title}`,
     deleteAria: (title: string) => `Delete ${title}`,
+    visited: "We've been here",
+    visitedBadge: 'Visited',
+    visitedAria: (title: string) => `We've been to ${title}`,
+    visitedFailed: (error: string) => `Couldn't save the tick: ${error}`,
   },
 
   /** Dropdown, date and time pickers, and the confirm dialog. */

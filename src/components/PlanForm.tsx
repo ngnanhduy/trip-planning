@@ -8,6 +8,7 @@ import { formatMoney, newId, parseCost } from '../lib/format';
 import { resolvePlanSplit } from '../lib/split';
 import { useData } from '../state/DataContext';
 import { useUserName } from '../state/userName';
+import { AmountInput } from './AmountInput';
 import { DatePicker } from './DatePicker';
 import { Icon } from './Icon';
 import { MemberAvatar } from './MembersField';
@@ -127,6 +128,7 @@ export function PlanForm({ trip, plan, defaultDate, onClose, onSaved }: PlanForm
       splitWith: showSplit && sharing.length < members.length ? sharing.map((m) => m.id) : [],
       notes: notes.trim(),
       images,
+      visited: plan?.visited ?? false,
       updatedBy: me,
       updatedAt: now,
     };
@@ -213,10 +215,9 @@ export function PlanForm({ trip, plan, defaultDate, onClose, onSaved }: PlanForm
           </span>
           <span className="input-wrap has-icon has-suffix">
             <Icon name="wallet" size={16} className="input-icon" />
-            <input
-              inputMode="decimal"
+            <AmountInput
               value={cost}
-              onChange={(e) => setCost(e.target.value)}
+              onChange={setCost}
               placeholder={t.planForm.costPlaceholder}
               maxLength={20}
               aria-invalid={cost.trim() !== '' && parsedCost == null}

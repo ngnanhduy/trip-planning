@@ -113,6 +113,7 @@ export const vi: Messages = {
     editTrip: 'Sửa chuyến đi',
     deleteTrip: 'Xóa chuyến đi',
     estimatedTotal: 'tổng dự kiến',
+    visitedCount: (n) => `${n} đã đi`,
     membersWord: 'thành viên',
     contributorsWord: 'người đóng góp',
     sections: 'Các mục của chuyến đi',
@@ -131,8 +132,17 @@ export const vi: Messages = {
   },
 
   ideas: {
-    hint: 'Mới nhất ở trên.',
-    hintWithDays: 'Mới nhất ở trên. Đã biết khi nào? Bấm nút lịch để xếp ý tưởng vào một ngày.',
+    hint: 'Thả tim cho những chỗ bạn muốn đi.',
+    hintWithDays: 'Thả tim cho những chỗ bạn muốn đi. Đã biết khi nào? Bấm nút lịch để xếp ý tưởng vào một ngày.',
+    sortLabel: 'Sắp xếp ý tưởng',
+    sortNewest: 'Mới nhất',
+    sortVotes: 'Nhiều bình chọn nhất',
+    wantToGo: 'Muốn đi',
+    vote: 'Bình chọn: mình muốn đi chỗ này',
+    unvote: 'Bỏ bình chọn',
+    voteAria: (title, n) => `Muốn đi ${title} (${n} bình chọn)`,
+    voteNameHint: 'Bình chọn sẽ hiện tên bạn, để mọi người biết ai muốn đi đâu.',
+    voteFailed: (error) => `Không lưu được bình chọn: ${error}`,
     pickDay: 'Chọn ngày',
     pickDayAria: (title) => `Chọn ngày cho "${title}"`,
     free: 'trống',
@@ -238,6 +248,10 @@ export const vi: Messages = {
     editedBy: (name) => `· ${name} đã sửa`,
     editAria: (title) => `Sửa ${title}`,
     deleteAria: (title) => `Xóa ${title}`,
+    visited: 'Đã đi rồi',
+    visitedBadge: 'Đã đi',
+    visitedAria: (title) => `Đã đi ${title}`,
+    visitedFailed: (error) => `Không lưu được dấu tích: ${error}`,
   },
 
   pickers: {

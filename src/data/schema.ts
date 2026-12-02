@@ -1,7 +1,7 @@
 import { normalizeDate, normalizeTime } from '../lib/dates';
 import { parseCost } from '../lib/format';
 import { parseImageList, serializeImageList, type Row } from './tables';
-import { getCategory, type Deposits, type Member, type Plan, type Trip } from './types';
+import { getCategory, type Deposits, type Member, type Plan, type Trip, type Vote } from './types';
 
 // Table/column definitions live in tables.ts so the server can share them.
 export * from './tables';
@@ -82,6 +82,15 @@ export function serializeIdList(ids: string[]): string {
   return ids.length ? JSON.stringify(ids) : '';
 }
 
+/** Reads a yes/no value: empty, "0", "false" or "no" is no; anything else (e.g. "1", "x", "yes") is yes. */
+export function parseFlag(value: string | undefined): boolean {
+  return !/^(0|false|no)?$/i.test(str(value));
+}
+
+export function serializeFlag(on: boolean): string {
+  return on ? '1' : '';
+}
+
 export function rowToTrip(r: Row): Trip {
   return {
     id: str(r.id),
@@ -130,6 +139,7 @@ export function rowToPlan(r: Row): Plan {
     splitWith: parseIdList(r.splitWith),
     notes: str(r.notes),
     images: parseImageList(r.images),
+    visited: parseFlag(r.visited),
     createdBy: str(r.createdBy),
     createdAt: str(r.createdAt),
     updatedBy: str(r.updatedBy),
@@ -151,11 +161,20 @@ export function planToRow(p: Plan): Row {
     splitWith: serializeIdList(p.splitWith),
     notes: p.notes,
     images: serializeImageList(p.images),
+    visited: serializeFlag(p.visited),
     createdBy: p.createdBy,
     createdAt: p.createdAt,
     updatedBy: p.updatedBy,
     updatedAt: p.updatedAt,
   };
+}
+
+export function rowToVote(r: Row): Vote {
+  return { id: str(r.id), planId: str(r.planId), voter: str(r.voter), createdAt: str(r.createdAt) };
+}
+
+export function voteToRow(v: Vote): Row {
+  return { id: v.id, planId: v.planId, voter: v.voter, createdAt: v.createdAt };
 }
 
 /** Sort by date (unscheduled last), then time (no time last), then creation time. */

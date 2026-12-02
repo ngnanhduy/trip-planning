@@ -1,9 +1,11 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { getCategory, type Member, type Plan } from '../data/types';
 import { useI18n } from '../i18n';
 import { formatMoney } from '../lib/format';
 import { isDisplayableImageUrl } from '../lib/images';
 import { isFund, resolvePlanSplit } from '../lib/split';
+import { useData } from '../state/DataContext';
+import { useToast } from '../state/toast';
 import { Icon } from './Icon';
 import { ImageViewer } from './ImageViewer';
 
@@ -42,26 +44,61 @@ interface PlanCardProps {
   idea?: boolean;
   /** More buttons, shown before Edit. */
   actions?: ReactNode;
+  /** Shown under the details (the vote button on ideas). */
+  footer?: ReactNode;
 }
 
-export function PlanCard({ plan, destination, members, onEdit, onDelete, idea = false, actions }: PlanCardProps) {
+export function PlanCard({ plan, destination, members, onEdit, onDelete, idea = false, actions, footer }: PlanCardProps) {
   const { t } = useI18n();
+  const { setPlanVisited } = useData();
+  const toast = useToast();
   const category = getCategory(plan.category);
   const isLink = /^https?:\/\//i.test(plan.location);
   const photos = plan.images.filter(isDisplayableImageUrl);
   const [viewing, setViewing] = useState<number | null>(null);
+  const savingVisited = useRef(false);
+  // Ideas aren't on the schedule yet, so they can't be ticked off (an old tick shows again once it's on a day).
+  const visited = !idea && plan.visited;
   const hasCost = plan.cost != null && plan.cost > 0;
   const split = hasCost && members.length > 0 ? resolvePlanSplit(plan, members) : null;
 
+  /** A tick is a status, not an edit: it needs no name and doesn't show as "edited by". */
+  async function setVisited(visited: boolean) {
+    // One save at a time, so a quick double click can't reach the server in the wrong order.
+    if (savingVisited.current) return;
+    savingVisited.current = true;
+    const failure = await setPlanVisited(plan.id, visited);
+    savingVisited.current = false;
+    if (failure) toast.error(t.planCard.visitedFailed(failure));
+  }
+
   return (
-    <article className={`plan ${idea ? 'is-idea' : ''}`} style={{ '--c': category.color } as CSSProperties}>
+    <article
+      className={`plan ${idea ? 'is-idea' : ''} ${visited ? 'is-visited' : ''}`}
+      style={{ '--c': category.color } as CSSProperties}
+    >
       {!idea && <div className="plan-time">{plan.time || <span className="muted">—</span>}</div>}
       <div className="plan-body">
         <div className="plan-title-row">
+          {!idea && (
+            <label className="plan-check" title={t.planCard.visited}>
+              <input
+                type="checkbox"
+                checked={plan.visited}
+                onChange={(e) => void setVisited(e.target.checked)}
+                aria-label={t.planCard.visitedAria(plan.title)}
+              />
+            </label>
+          )}
           <span className="badge">
             <span aria-hidden="true">{category.emoji}</span> {t.categories[category.id]}
           </span>
           <h4 className="plan-title">{plan.title}</h4>
+          {visited && (
+            <span className="visited-pill">
+              <Icon name="check" size={12} /> {t.planCard.visitedBadge}
+            </span>
+          )}
         </div>
         {plan.location && (
           <a className="plan-location" href={mapsUrl(plan.location, destination)} target="_blank" rel="noopener noreferrer">
@@ -101,6 +138,7 @@ export function PlanCard({ plan, destination, members, onEdit, onDelete, idea = 
           {plan.createdBy && <span>{t.planCard.addedBy(plan.createdBy)}</span>}
           {plan.updatedBy && plan.updatedBy !== plan.createdBy && <span>{t.planCard.editedBy(plan.updatedBy)}</span>}
         </div>
+        {footer}
       </div>
       <div className="plan-actions">
         {actions}

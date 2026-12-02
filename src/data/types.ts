@@ -73,8 +73,22 @@ export interface Plan {
   notes: string;
   /** Photo URLs (receipts, bills, bank QR codes…) */
   images: string[];
+  /** Ticked off: the group has been there. */
+  visited: boolean;
   createdBy: string;
   createdAt: string;
   updatedBy: string;
   updatedAt: string;
 }
+
+/** Someone wants to go to an idea. */
+export interface Vote {
+  id: string;
+  planId: string;
+  /** The voter's name (the name they set in the app). */
+  voter: string;
+  createdAt: string;
+}
+
+/** Names are typed by hand, so "duy " and "Duy" are the same person. */
+export const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();

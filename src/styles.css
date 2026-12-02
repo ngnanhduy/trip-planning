@@ -10,6 +10,7 @@
   --accent-hover: #275d42;
   --accent-contrast: #ffffff;
   --accent-soft: #e2eee7;
+  --vote: #c0306b;
   --danger: #c2410c;
   --danger-soft: #fdeee7;
   --warning-bg: #fff6dc;
@@ -54,6 +55,7 @@
     --accent-hover: #74c39c;
     --accent-contrast: #0b1a12;
     --accent-soft: #1d3329;
+    --vote: #f0709f;
     --danger: #f08a5d;
     --danger-soft: #3a2119;
     --warning-bg: #3a3014;
@@ -721,8 +723,66 @@ textarea {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.ideas-hint {
+/* Sort chips and the hint above the ideas. */
+.ideas-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
   margin: -4px 4px 10px;
+}
+.ideas-bar .chip {
+  --c: var(--vote);
+  padding: 3px 11px;
+  font-size: 0.8rem;
+}
+.vote-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 4px;
+}
+.vote-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 4px 11px 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    color 0.12s;
+}
+.vote-btn:hover {
+  border-color: var(--vote);
+  color: var(--vote);
+}
+.vote-btn.is-on {
+  background: color-mix(in srgb, var(--vote) 12%, var(--surface));
+  border-color: var(--vote);
+  color: var(--vote);
+}
+.vote-btn.is-on .icon {
+  fill: currentColor;
+}
+.vote-count {
+  font-variant-numeric: tabular-nums;
+}
+.vote-names {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  color: var(--muted);
 }
 /* Two cards to a row when there's room. */
 .idea-grid {
@@ -873,6 +933,74 @@ textarea {
 .plan-title {
   font-size: 1rem;
   overflow-wrap: anywhere;
+}
+/* "We've been here" tick. The label is the tap area; negative margins keep the row from growing. */
+.plan-check {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  margin: -6px -6px -6px -7px;
+  cursor: pointer;
+}
+.plan-check input {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 2px solid var(--input-border-hover);
+  border-radius: 6px;
+  background: var(--input-bg);
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s;
+}
+.plan-check input::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  background: var(--accent-contrast);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+  transform: scale(0);
+  transition: transform 0.12s ease-out;
+}
+.plan-check:hover input {
+  border-color: var(--accent);
+}
+.plan-check input:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.plan-check input:checked::before {
+  transform: scale(1);
+}
+/* Been there: the card turns green. */
+.plan.is-visited {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.visited-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px 1px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-check input,
+  .plan-check input::before,
+  .vote-btn {
+    transition: none;
+  }
 }
 .badge {
   display: inline-flex;
@@ -2026,6 +2154,9 @@ textarea {
 @media (pointer: coarse) {
   .time-list {
     height: 280px;
+  }
+  .vote-btn {
+    padding: 7px 13px 7px 11px;
   }
   .time-cell {
     height: 40px;

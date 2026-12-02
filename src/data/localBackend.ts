@@ -6,6 +6,16 @@ import { CASCADE, IMMUTABLE_COLUMNS, emptyTables, type Row, type TableName, type
 const STORAGE_KEY = 'tripPlanner.demoData.v1';
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Deletes rows and, like ON DELETE CASCADE, their child rows at every level (trip → plans → votes). */
+function removeRows(data: Tables, table: TableName, ids: string[]): void {
+  const wanted = new Set(ids);
+  data[table] = data[table].filter((r) => !wanted.has(r.id));
+  const cascade = CASCADE[table];
+  if (!cascade) return;
+  const children = data[cascade.table].filter((r) => wanted.has(r[cascade.field])).map((r) => r.id);
+  if (children.length) removeRows(data, cascade.table, children);
+}
+
 /** Demo mode: stores everything in this browser's localStorage. */
 export class LocalBackend implements Backend {
   readonly mode = 'local' as const;
@@ -38,10 +48,7 @@ export class LocalBackend implements Backend {
   async remove(table: TableName, ids: string[]): Promise<void> {
     await wait(200);
     const data = this.load();
-    const wanted = new Set(ids);
-    data[table] = data[table].filter((r) => !wanted.has(r.id));
-    const cascade = CASCADE[table];
-    if (cascade) data[cascade.table] = data[cascade.table].filter((r) => !wanted.has(r[cascade.field]));
+    removeRows(data, table, ids);
     this.save(data);
   }
 

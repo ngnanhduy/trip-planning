@@ -1,13 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { config } from '../config';
 import { backend } from '../data';
-import { planToRow, rowToPlan, rowToTrip, tripToRow } from '../data/schema';
-import type { Plan, Trip } from '../data/types';
-import { errorMessage } from '../lib/format';
+import { planToRow, rowToPlan, rowToTrip, rowToVote, serializeFlag, tripToRow, voteToRow } from '../data/schema';
+import { sameName, type Plan, type Trip, type Vote } from '../data/types';
+import { errorMessage, newId } from '../lib/format';
 
 interface Snapshot {
   trips: Trip[];
   plans: Plan[];
+  votes: Vote[];
 }
 
 interface DataContextValue extends Snapshot {
@@ -22,6 +23,10 @@ interface DataContextValue extends Snapshot {
   deleteTrip: (id: string) => Promise<string | null>;
   savePlan: (plan: Plan, isNew: boolean) => Promise<string | null>;
   deletePlan: (id: string) => Promise<string | null>;
+  /** Ticks a plan off (or back on). Saves only that field, so it can't undo someone else's recent edit. */
+  setPlanVisited: (id: string, visited: boolean) => Promise<string | null>;
+  /** Adds or takes back `voter`'s vote for a plan. */
+  setVote: (planId: string, voter: string, on: boolean) => Promise<string | null>;
 }
 
 const DataContext = createContext<DataContextValue | null>(null);
@@ -30,7 +35,7 @@ const upsert = <T extends { id: string }>(list: T[], item: T, isNew: boolean) =>
   isNew ? [...list, item] : list.map((x) => (x.id === item.id ? item : x));
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const [snapshot, setSnapshot] = useState<Snapshot>({ trips: [], plans: [] });
+  const [snapshot, setSnapshot] = useState<Snapshot>({ trips: [], plans: [], votes: [] });
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastSynced, setLastSynced] = useState<number | null>(null);
@@ -50,6 +55,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setSnapshot({
         trips: tables.Trips.map(rowToTrip).filter((t) => t.id),
         plans: tables.Plans.map(rowToPlan).filter((p) => p.id && p.tripId),
+        votes: tables.Votes.map(rowToVote).filter((v) => v.id && v.planId && v.voter),
       });
       setLoaded(true);
       setError(null);
@@ -111,7 +117,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
         ),
       deleteTrip: (id) =>
         mutate(
-          (s) => ({ trips: s.trips.filter((t) => t.id !== id), plans: s.plans.filter((p) => p.tripId !== id) }),
+          (s) => ({
+            trips: s.trips.filter((t) => t.id !== id),
+            plans: s.plans.filter((p) => p.tripId !== id),
+            votes: s.votes.filter((v) => s.plans.some((p) => p.id === v.planId && p.tripId !== id)),
+          }),
           () => backend.remove('Trips', [id]),
         ),
       savePlan: (plan, isNew) =>
@@ -121,9 +131,30 @@ export function DataProvider({ children }: { children: ReactNode }) {
         ),
       deletePlan: (id) =>
         mutate(
-          (s) => ({ ...s, plans: s.plans.filter((p) => p.id !== id) }),
+          (s) => ({ ...s, plans: s.plans.filter((p) => p.id !== id), votes: s.votes.filter((v) => v.planId !== id) }),
           () => backend.remove('Plans', [id]),
         ),
+      setPlanVisited: (id, visited) =>
+        mutate(
+          (s) => ({ ...s, plans: s.plans.map((p) => (p.id === id ? { ...p, visited } : p)) }),
+          () => backend.update('Plans', { id, visited: serializeFlag(visited) }),
+        ),
+      setVote: (planId, voter, on) => {
+        if (on) {
+          const vote: Vote = { id: newId('v_'), planId, voter: voter.trim(), createdAt: new Date().toISOString() };
+          return mutate(
+            (s) => ({ ...s, votes: [...s.votes, vote] }),
+            () => backend.insert('Votes', voteToRow(vote)),
+          );
+        }
+        // Every vote this person has on the plan (two tabs voting at once can leave two).
+        const mine = (v: Vote) => v.planId === planId && sameName(v.voter, voter);
+        const ids = snapshot.votes.filter(mine).map((v) => v.id);
+        return mutate(
+          (s) => ({ ...s, votes: s.votes.filter((v) => !mine(v)) }),
+          () => (ids.length ? backend.remove('Votes', ids) : Promise.resolve()),
+        );
+      },
     }),
     [snapshot, loaded, syncCount, error, lastSynced, refresh, mutate],
   );

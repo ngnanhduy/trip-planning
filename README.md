@@ -13,6 +13,9 @@ Features:
 
 - Trips with dates; plans grouped by day, plus an "Ideas, no date yet" list
 - Categories, Google Maps links, estimated cost per day and per trip
+- A checkbox on every plan in the schedule to tick off the places you've been: ticked plans turn green, and everyone sees the ticks
+- Money boxes (cost, deposits) only take numbers
+- Voting on ideas: tap **Want to go** on the places you'd like to visit, see who voted, and sort ideas by **Most votes**
 - Photos on every plan (receipts, bills, bank QR codes) so settling up is easy. Phone photos are shrunk before upload.
 - **Split costs:** add the people on the trip, then mark who paid each plan and who shares it. The **Split costs** tab shows what each person pays for the trip, who owes whom, and the fewest payments to settle up, with a **Copy summary** button for the group chat.
 - **Deposits:** enter how much each person put into a group fund and who holds it, pay plans from the fund, and see who has to add money and who gets some back.
