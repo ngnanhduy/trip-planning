@@ -135,6 +135,24 @@ export const en = {
     ideasEmpty: 'Not sure when yet? Drop the idea here.',
   },
 
+  ideas: {
+    hint: 'Newest first.',
+    hintWithDays: 'Newest first. Know when? Use the calendar button to put an idea on a day.',
+    pickDay: 'Pick a day',
+    pickDayAria: (title: string) => `Pick a day for "${title}"`,
+    free: 'free',
+    moved: (title: string, day: string) => `"${title}" moved to ${day}`,
+    moveFailed: (error: string) => `Couldn't move it: ${error}`,
+    pagesLabel: 'Ideas pages',
+  },
+
+  pager: {
+    showing: (first: number, last: number, total: number) => `${first}–${last} of ${total}`,
+    previous: 'Previous page',
+    next: 'Next page',
+    page: (n: number) => `Page ${n}`,
+  },
+
   tripForm: {
     newTitle: 'New trip',
     editTitle: 'Edit trip',
@@ -290,6 +308,7 @@ export const en = {
     fundTitle: 'The fund',
     fundHolder: (name: string) => `${name} holds the money.`,
     fundNoHolder: 'Nobody is chosen to hold the money yet.',
+    fundUnsaved: "Includes changes you haven't saved yet.",
     collected: 'Deposited',
     spent: 'Spent from it',
     left: 'Left now',

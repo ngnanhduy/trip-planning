@@ -130,6 +130,24 @@ export const vi: Messages = {
     ideasEmpty: 'Chưa biết khi nào? Cứ ghi ý tưởng vào đây.',
   },
 
+  ideas: {
+    hint: 'Mới nhất ở trên.',
+    hintWithDays: 'Mới nhất ở trên. Đã biết khi nào? Bấm nút lịch để xếp ý tưởng vào một ngày.',
+    pickDay: 'Chọn ngày',
+    pickDayAria: (title) => `Chọn ngày cho "${title}"`,
+    free: 'trống',
+    moved: (title, day) => `Đã chuyển "${title}" sang ${day}`,
+    moveFailed: (error) => `Không chuyển được: ${error}`,
+    pagesLabel: 'Các trang ý tưởng',
+  },
+
+  pager: {
+    showing: (first, last, total) => `${first}–${last} / ${total}`,
+    previous: 'Trang trước',
+    next: 'Trang sau',
+    page: (n) => `Trang ${n}`,
+  },
+
   tripForm: {
     newTitle: 'Chuyến đi mới',
     editTitle: 'Sửa chuyến đi',
@@ -283,6 +301,7 @@ export const vi: Messages = {
     fundTitle: 'Quỹ chung',
     fundHolder: (name) => `${name} đang giữ tiền.`,
     fundNoHolder: 'Chưa chọn ai giữ tiền.',
+    fundUnsaved: 'Đã tính cả các thay đổi chưa lưu.',
     collected: 'Đã góp',
     spent: 'Đã chi',
     left: 'Còn lại',

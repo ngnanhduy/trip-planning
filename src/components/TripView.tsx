@@ -13,6 +13,7 @@ import { Icon } from './Icon';
 import { PlanCard } from './PlanCard';
 import { PlanForm } from './PlanForm';
 import { DepositsView } from './DepositsView';
+import { IdeasSection } from './IdeasSection';
 import { SplitView } from './SplitView';
 import { TripForm } from './TripForm';
 import { coverFor } from './TripList';
@@ -27,6 +28,7 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [filter, setFilter] = useState<CategoryId | 'all'>('all');
+  const [ideasPage, setIdeasPage] = useState(1);
   const [planDialog, setPlanDialog] = useState<PlanDialog>(null);
   /** 'members' opens the trip form with the cursor in the members box. */
   const [editingTrip, setEditingTrip] = useState<false | 'trip' | 'members'>(false);
@@ -67,8 +69,18 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
     ? trip.members.map((m) => m.name)
     : [...new Set(tripPlans.flatMap((p) => [p.createdBy, p.updatedBy]).concat(trip.createdBy))].filter(Boolean);
   const categoryCounts = new Map<string, number>();
-  for (const p of tripPlans) categoryCounts.set(p.category, (categoryCounts.get(p.category) ?? 0) + 1);
+  const dayCounts = new Map<string, number>();
+  for (const p of tripPlans) {
+    categoryCounts.set(p.category, (categoryCounts.get(p.category) ?? 0) + 1);
+    if (p.date) dayCounts.set(p.date, (dayCounts.get(p.date) ?? 0) + 1);
+  }
   const total = sumCost(tripPlans);
+
+  /** A different filter shows a different list of ideas: start it at page 1. */
+  function changeFilter(next: CategoryId | 'all') {
+    setFilter(next);
+    setIdeasPage(1);
+  }
 
   async function handleDeleteTrip() {
     if (!trip) return;
@@ -202,7 +214,7 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
                 type="button"
                 className={`chip ${filter === 'all' ? 'is-active' : ''}`}
                 aria-pressed={filter === 'all'}
-                onClick={() => setFilter('all')}
+                onClick={() => changeFilter('all')}
               >
                 {t.trip.all} <span className="chip-count">{tripPlans.length}</span>
               </button>
@@ -213,7 +225,7 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
                   className={`chip ${filter === c.id ? 'is-active' : ''}`}
                   aria-pressed={filter === c.id}
                   style={{ '--c': c.color } as CSSProperties}
-                  onClick={() => setFilter(filter === c.id ? 'all' : c.id)}
+                  onClick={() => changeFilter(filter === c.id ? 'all' : c.id)}
                 >
                   <span aria-hidden="true">{c.emoji}</span> {t.categories[c.id]}{' '}
                   <span className="chip-count">{categoryCounts.get(c.id)}</span>
@@ -269,33 +281,30 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
             })}
 
             {(groups.ideas.length > 0 || (filter === 'all' && tripPlans.length > 0)) && (
-              <section className="day day-ideas">
-                <header className="day-header">
-                  <div>
-                    <h3>
-                      <Icon name="bulb" size={18} /> {t.trip.ideas}
-                    </h3>
-                    {sumCost(groups.ideas) > 0 && <span className="muted small">{formatMoney(sumCost(groups.ideas))}</span>}
-                  </div>
-                  <button type="button" className="btn ghost sm" onClick={() => setPlanDialog({ date: '' })}>
-                    <Icon name="plus" size={16} /> {t.trip.addIdea}
-                  </button>
-                </header>
-                {groups.ideas.length > 0 ? (
-                  <div className="plan-list">{renderPlans(groups.ideas)}</div>
-                ) : (
-                  <button type="button" className="day-empty" onClick={() => setPlanDialog({ date: '' })}>
-                    {t.trip.ideasEmpty}
-                  </button>
-                )}
-              </section>
+              <IdeasSection
+                trip={trip}
+                ideas={groups.ideas}
+                dayCounts={dayCounts}
+                page={ideasPage}
+                onPageChange={setIdeasPage}
+                onAdd={() => setPlanDialog({ date: '' })}
+                onEdit={(plan, date) => setPlanDialog({ plan, date })}
+                onDelete={(plan) => void handleDeletePlan(plan)}
+              />
             )}
           </div>
         </>
       )}
 
       {planDialog && (
-        <PlanForm trip={trip} plan={planDialog.plan} defaultDate={planDialog.date} onClose={() => setPlanDialog(null)} />
+        <PlanForm
+          trip={trip}
+          plan={planDialog.plan}
+          defaultDate={planDialog.date}
+          onClose={() => setPlanDialog(null)}
+          // A new idea goes to the top of the list: show page 1 so you see it.
+          onSaved={(saved, isNew) => isNew && !saved.date && setIdeasPage(1)}
+        />
       )}
       {editingTrip && (
         <TripForm trip={trip} focusMembers={editingTrip === 'members'} onClose={() => setEditingTrip(false)} />

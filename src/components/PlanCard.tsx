@@ -38,9 +38,13 @@ interface PlanCardProps {
   members: Member[];
   onEdit: () => void;
   onDelete: () => void;
+  /** An unscheduled idea: no time column (a time, if set, shows with the details instead). */
+  idea?: boolean;
+  /** More buttons, shown before Edit. */
+  actions?: ReactNode;
 }
 
-export function PlanCard({ plan, destination, members, onEdit, onDelete }: PlanCardProps) {
+export function PlanCard({ plan, destination, members, onEdit, onDelete, idea = false, actions }: PlanCardProps) {
   const { t } = useI18n();
   const category = getCategory(plan.category);
   const isLink = /^https?:\/\//i.test(plan.location);
@@ -50,8 +54,8 @@ export function PlanCard({ plan, destination, members, onEdit, onDelete }: PlanC
   const split = hasCost && members.length > 0 ? resolvePlanSplit(plan, members) : null;
 
   return (
-    <article className="plan" style={{ '--c': category.color } as CSSProperties}>
-      <div className="plan-time">{plan.time || <span className="muted">—</span>}</div>
+    <article className={`plan ${idea ? 'is-idea' : ''}`} style={{ '--c': category.color } as CSSProperties}>
+      {!idea && <div className="plan-time">{plan.time || <span className="muted">—</span>}</div>}
       <div className="plan-body">
         <div className="plan-title-row">
           <span className="badge">
@@ -82,6 +86,11 @@ export function PlanCard({ plan, destination, members, onEdit, onDelete }: PlanC
           </div>
         )}
         <div className="plan-meta">
+          {idea && plan.time && (
+            <span className="plan-meta-time">
+              <Icon name="clock" size={13} /> {plan.time}
+            </span>
+          )}
           {hasCost && <span className="plan-cost">{formatMoney(plan.cost!)}</span>}
           {split?.payer && (
             <span className="plan-paid">
@@ -94,6 +103,7 @@ export function PlanCard({ plan, destination, members, onEdit, onDelete }: PlanC
         </div>
       </div>
       <div className="plan-actions">
+        {actions}
         <button
           type="button"
           className="icon-btn"

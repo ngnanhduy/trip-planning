@@ -707,6 +707,118 @@ textarea {
 .day-ideas .day-header h3 {
   color: var(--muted);
 }
+
+/* ── Ideas (plans with no date) ────────────────────────────────────────── */
+.day-ideas {
+  scroll-margin-top: 76px; /* paging scrolls back up to here: keep it below the sticky top bar */
+}
+.count-pill {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ideas-hint {
+  margin: -4px 4px 10px;
+}
+/* Two cards to a row when there's room. */
+.idea-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: 8px;
+}
+.plan.is-idea {
+  grid-template-columns: 1fr auto;
+  padding: 12px 8px 12px 14px;
+}
+.plan-meta-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+  color: var(--text);
+}
+.icon-btn.is-open {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.day-menu {
+  min-width: 260px;
+}
+.day-menu-title {
+  padding: 6px 10px 4px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.day-menu .option {
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: start;
+}
+.day-menu .option:hover,
+.day-menu .option:focus-visible {
+  background: var(--hover-bg);
+  outline: none;
+}
+
+/* ── Pagination ────────────────────────────────────────────────────────── */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding: 0 4px;
+}
+.pager-summary {
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+.pager-pages {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pager-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 0.86rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.pager-btn:hover:not(:disabled, [aria-current='page']) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.pager-btn[aria-current='page'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+  cursor: default;
+}
+.pager-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.pager-gap {
+  min-width: 14px;
+  color: var(--muted);
+  text-align: center;
+}
 .day-empty {
   width: 100%;
   padding: 14px;
@@ -2025,6 +2137,15 @@ textarea {
     grid-column: 2;
     justify-content: flex-end;
     margin-top: -6px;
+  }
+  .plan.is-idea {
+    grid-template-columns: 1fr;
+  }
+  .plan.is-idea .plan-actions {
+    grid-column: 1;
+  }
+  .pager {
+    flex-direction: column;
   }
   .modal-backdrop {
     align-items: end;

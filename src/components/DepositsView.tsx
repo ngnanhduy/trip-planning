@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { config } from '../config';
 import { serializeDeposits } from '../data/schema';
 import type { Deposits, Plan, Trip } from '../data/types';
@@ -56,8 +56,6 @@ export function DepositsView({ trip, plans, onEditMembers }: DepositsViewProps) 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const summary = useMemo(() => computeSplit(plans, members, trip.deposits), [plans, members, trip.deposits]);
-
   if (members.length === 0) {
     return (
       <div className="empty">
@@ -79,6 +77,15 @@ export function DepositsView({ trip, plans, onEditMembers }: DepositsViewProps) 
     return { member: m, text, value, bad: value == null || value < 0 };
   });
   const draftTotal = rows.reduce((sum, r) => sum + (r.bad ? 0 : (r.value ?? 0)), 0);
+  // The deposits as typed so far (amounts that aren't numbers count as nothing). The fund card is
+  // worked out from these, so it recalculates as you type instead of only after saving.
+  const draftDeposits: Deposits = {
+    holder: draft.holder,
+    amounts: Object.fromEntries(
+      rows.filter((r) => !r.bad && (r.value ?? 0) > 0).map((r) => [r.member.id, r.value as number]),
+    ),
+  };
+  const summary = computeSplit(plans, members, draftDeposits);
 
   function edit(change: (d: Draft) => Draft) {
     setDraft(change);
@@ -106,13 +113,12 @@ export function DepositsView({ trip, plans, onEditMembers }: DepositsViewProps) 
     const bad = rows.find((r) => r.bad);
     if (bad) return setError(t.deposits.errorAmount(bad.member.name));
     if (!me) return setError(t.deposits.errorWho);
-    const deposits: Deposits = {
-      holder: draft.holder,
-      amounts: Object.fromEntries(rows.filter((r) => (r.value ?? 0) > 0).map((r) => [r.member.id, r.value as number])),
-    };
     setSaving(true);
     setUserName(me);
-    const failure = await saveTrip({ ...trip, deposits, updatedBy: me, updatedAt: new Date().toISOString() }, false);
+    const failure = await saveTrip(
+      { ...trip, deposits: draftDeposits, updatedBy: me, updatedAt: new Date().toISOString() },
+      false,
+    );
     setSaving(false);
     if (failure) return setError(failure);
     setDirty(false);
@@ -236,6 +242,7 @@ export function DepositsView({ trip, plans, onEditMembers }: DepositsViewProps) 
               <p className="muted small">
                 {fund.holder ? t.deposits.fundHolder(fund.holder.name) : t.deposits.fundNoHolder}
               </p>
+              {dirty && <p className="muted small">{t.deposits.fundUnsaved}</p>}
             </div>
           </header>
           <div className="money-stats">

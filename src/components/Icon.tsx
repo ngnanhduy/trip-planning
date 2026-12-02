@@ -38,6 +38,12 @@ const PATHS = {
       <path d="M3 9.5h18M8 2.5v4M16 2.5v4" />
     </>
   ),
+  calendarPlus: (
+    <>
+      <path d="M21 12.5v-6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7.5" />
+      <path d="M3 9.5h18M8 2.5v4M16 2.5v4M18.5 15.5v6M15.5 18.5h6" />
+    </>
+  ),
   back: <path d="M19 12H5M12 19l-7-7 7-7" />,
   user: (
     <>

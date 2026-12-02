@@ -19,18 +19,20 @@ import { TimePicker } from './TimePicker';
 interface PlanFormProps {
   trip: Trip;
   plan?: Plan;
-  /** Pre-selected date when adding from a specific day ('' = unscheduled idea). */
+  /** Pre-selected date ('' = unscheduled idea): the day you added from, or the day picked for an idea. */
   defaultDate?: string;
   onClose: () => void;
+  /** Called after the plan is saved, just before the form closes. */
+  onSaved?: (plan: Plan, isNew: boolean) => void;
 }
 
-export function PlanForm({ trip, plan, defaultDate, onClose }: PlanFormProps) {
+export function PlanForm({ trip, plan, defaultDate, onClose, onSaved }: PlanFormProps) {
   const { t } = useI18n();
   const { savePlan } = useData();
   const [userName, setUserName] = useUserName();
   const [title, setTitle] = useState(plan?.title ?? '');
   const [category, setCategory] = useState<CategoryId>(plan?.category ?? 'sightseeing');
-  const [date, setDate] = useState(plan?.date ?? defaultDate ?? trip.startDate ?? '');
+  const [date, setDate] = useState(defaultDate ?? plan?.date ?? trip.startDate ?? '');
   const [time, setTime] = useState(plan?.time ?? '');
   const [location, setLocation] = useState(plan?.location ?? '');
   const [cost, setCost] = useState(plan?.cost != null ? String(plan.cost) : '');
@@ -131,6 +133,7 @@ export function PlanForm({ trip, plan, defaultDate, onClose }: PlanFormProps) {
     const failure = await savePlan(next, !plan);
     setSaving(false);
     if (failure) return setError(failure);
+    onSaved?.(next, !plan);
     onClose();
   }
 
