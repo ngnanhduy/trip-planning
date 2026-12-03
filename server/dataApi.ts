@@ -8,6 +8,9 @@
  *
  * Tables are created automatically on first use (in Supabase Postgres, see db.ts). Photos that are removed from a plan, or whose
  * plan/trip is deleted, are deleted from storage too.
+ *
+ * Speed: every round trip to the database costs the network delay between the function and the
+ * database, so each request makes as few as possible (one per action, plus one check per cold start).
  */
 import {
   CASCADE,
@@ -22,7 +25,7 @@ import {
   type TableName,
 } from '../src/data/tables.js';
 import { getDatabase, type Database, type Query } from './db.js';
-import { HttpError, json, respond } from './http.js';
+import { HttpError, json, jsonText, respond } from './http.js';
 import { deleteImages } from './storage.js';
 
 const MAX_BODY_BYTES = 100_000;
@@ -46,6 +49,8 @@ function parentOf(table: TableName): { parent: TableName; field: string } | null
   return null;
 }
 
+const indexSql = (table: TableName, field: string) => `${tableSql(table)}_${columnSql(field)}_idx`;
+
 /** Creates missing tables/columns. Safe to run repeatedly; columns added to TABLES later appear automatically. */
 function schemaQueries(): Query[] {
   const queries: Query[] = [{ text: 'select pg_advisory_xact_lock(4207150)' }]; // serialize concurrent cold starts
@@ -63,37 +68,78 @@ function schemaQueries(): Query[] {
     actions.push('enable row level security');
     queries.push({ text: `alter table ${name} ${actions.join(', ')}` });
     if (link) {
-      queries.push({
-        text: `create index if not exists ${name}_${columnSql(link.field)}_idx on ${name} (${columnSql(link.field)})`,
-      });
+      queries.push({ text: `create index if not exists ${indexSql(table, link.field)} on ${name} (${columnSql(link.field)})` });
     }
   }
   return queries;
 }
 
+/**
+ * Checks, in one query, that everything schemaQueries() makes is there: every column, row level
+ * security on every table, every index. Each count must equal the length of its list.
+ */
+function schemaCheck(): { query: Query; expected: Record<string, number> } {
+  const tables = TABLE_NAMES.map(tableSql);
+  const columns = TABLE_NAMES.flatMap((t) => TABLES[t].map((c) => `${tableSql(t)}.${columnSql(c)}`));
+  const indexes = TABLE_NAMES.flatMap((t) => {
+    const link = parentOf(t);
+    return link ? [indexSql(t, link.field)] : [];
+  });
+  const classes = `from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace`;
+  const here = `n.nspname = current_schema()`;
+  return {
+    query: {
+      text: `select
+        (select count(*)::int ${classes} where ${here} and c.relkind = 'r' and c.relrowsecurity and c.relname = any($1::text[])) as tables,
+        (select count(*)::int ${classes} join pg_catalog.pg_attribute a on a.attrelid = c.oid
+          where ${here} and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped
+            and c.relname || '.' || a.attname = any($2::text[])) as columns,
+        (select count(*)::int ${classes} where ${here} and c.relkind = 'i' and c.relname = any($3::text[])) as indexes`,
+      params: [tables, columns, indexes],
+    },
+    expected: { tables: tables.length, columns: columns.length, indexes: indexes.length },
+  };
+}
+
 const schemaReady = new WeakMap<Database, Promise<void>>();
 
+/**
+ * Once per server instance. The check is a single quick read; the setup itself (several statements,
+ * each locking a table) runs only when something is missing: on the first visit, or after a deploy
+ * that added a column.
+ */
 function ensureSchema(db: Database): Promise<void> {
   let ready = schemaReady.get(db);
   if (!ready) {
-    ready = db.run(schemaQueries()).then(() => undefined);
+    ready = (async () => {
+      const { query, expected } = schemaCheck();
+      const [[found]] = await db.run([query]);
+      if (Object.entries(expected).some(([key, count]) => found[key] !== count)) await db.run(schemaQueries());
+    })();
     ready.catch(() => schemaReady.delete(db)); // retry on the next request
     schemaReady.set(db, ready);
   }
   return ready;
 }
 
-const imagesIn = (rows: Record<string, unknown>[]) => rows.flatMap((r) => parseImageList(String(r[IMAGES_COLUMN] ?? '')));
+const itemGone = () => new HttpError(404, 'This item no longer exists. Someone may have deleted it.', 'item_gone');
 
 // ── Actions ─────────────────────────────────────────────────────────────────
+// Each action is a single SQL statement: one round trip to the database, and atomic without a
+// transaction (BEGIN and COMMIT would be two more round trips).
 
-async function readAll(db: Database) {
-  const results = await db.run(
-    TABLE_NAMES.map((t) => ({
-      text: `select ${TABLES[t].map((c) => `${columnSql(c)} as "${c}"`).join(', ')} from ${tableSql(t)} order by created_at, id`,
-    })),
-  );
-  return Object.fromEntries(TABLE_NAMES.map((t, i) => [t, results[i]]));
+/**
+ * Every table as JSON text, built by Postgres: {"Trips":[{"id":…,"startDate":…},…],"Plans":[…],"Votes":[…]}.
+ * One statement, so all three tables come from the same moment.
+ */
+const READ_ALL = `select json_build_object(${TABLE_NAMES.map((t) => {
+  const columns = TABLES[t].map((c) => `${columnSql(c)} as "${c}"`).join(', ');
+  return `'${t}', (select coalesce(json_agg(r order by r."createdAt", r.id), '[]') from (select ${columns} from ${tableSql(t)}) r)`;
+}).join(', ')})::text as data`;
+
+async function readAll(db: Database): Promise<string> {
+  const [[row]] = await db.run([{ text: READ_ALL }]);
+  return String(row.data);
 }
 
 async function insert(db: Database, table: TableName, row: Row) {
@@ -109,44 +155,49 @@ async function insert(db: Database, table: TableName, row: Row) {
 async function update(db: Database, table: TableName, row: Row) {
   const columns = TABLES[table].filter((c) => !IMMUTABLE_COLUMNS.includes(c) && c in row);
   if (columns.length === 0) return;
-  const tracksImages = hasImages(table) && IMAGES_COLUMN in row;
-  const queries: Query[] = [];
-  // Read the old photo list in the same transaction, to delete photos that were removed.
-  if (tracksImages) queries.push({ text: `select ${IMAGES_COLUMN} from ${tableSql(table)} where id = $1`, params: [row.id] });
-  queries.push({
-    text: `update ${tableSql(table)} set ${columns.map((c, i) => `${columnSql(c)} = $${i + 1}`).join(', ')} where id = $${columns.length + 1} returning id`,
-    params: [...columns.map((c) => row[c]), row.id],
-  });
-  const results = await db.run(queries);
-  if (results[results.length - 1].length === 0) {
-    throw new HttpError(404, 'This item no longer exists. Someone may have deleted it.', 'item_gone');
+  const name = tableSql(table);
+  const sets = columns.map((c, i) => `${columnSql(c)} = $${i + 1}`).join(', ');
+  const id = `$${columns.length + 1}`;
+  const params = [...columns.map((c) => row[c]), row.id];
+
+  if (!(hasImages(table) && IMAGES_COLUMN in row)) {
+    const [updated] = await db.run([{ text: `update ${name} set ${sets} where id = ${id} returning id`, params }]);
+    if (updated.length === 0) throw itemGone();
+    return;
   }
-  if (tracksImages) {
-    const kept = new Set(parseImageList(row[IMAGES_COLUMN]));
-    await deleteImages(imagesIn(results[0]).filter((url) => !kept.has(url)));
-  }
+  // Also returns the photo list from before the update, to delete the photos that were taken off.
+  // FOR UPDATE: if someone else is saving this row right now, wait for them and read their list.
+  const [updated] = await db.run([
+    {
+      text: `update ${name} as t set ${sets} from (select id, ${IMAGES_COLUMN} from ${name} where id = ${id} for update) as old
+        where t.id = old.id returning old.${IMAGES_COLUMN}`,
+      params,
+    },
+  ]);
+  if (updated.length === 0) throw itemGone();
+  const kept = new Set(parseImageList(row[IMAGES_COLUMN]));
+  await deleteImages(parseImageList(String(updated[0][IMAGES_COLUMN])).filter((url) => !kept.has(url)));
 }
 
 async function remove(db: Database, table: TableName, ids: string[]) {
-  // Collect the photos of everything that is about to go (including cascaded child rows).
-  const photoQueries: Query[] = [];
-  if (hasImages(table)) {
-    photoQueries.push({ text: `select ${IMAGES_COLUMN} from ${tableSql(table)} where id = any($1::text[])`, params: [ids] });
-  }
   const child = CASCADE[table];
+  // The photos of everything that goes, including child rows that ON DELETE CASCADE removes (a trip's
+  // plans). Every part of the statement sees the rows as they were before the delete.
+  const photos: string[] = [];
+  if (hasImages(table)) photos.push(`select ${IMAGES_COLUMN} from gone`);
   if (child && hasImages(child.table)) {
-    photoQueries.push({
-      text: `select ${IMAGES_COLUMN} from ${tableSql(child.table)} where ${columnSql(child.field)} = any($1::text[])`,
-      params: [ids],
-    });
+    photos.push(`select ${IMAGES_COLUMN} from ${tableSql(child.table)} where ${columnSql(child.field)} = any($1::text[])`);
   }
-  // Child rows (e.g. a trip's plans) are deleted by ON DELETE CASCADE.
-  const results = await db.run([
-    ...photoQueries,
-    { text: `delete from ${tableSql(table)} where id = any($1::text[]) returning id`, params: [ids] },
+  const [[result]] = await db.run([
+    {
+      text: `with gone as (delete from ${tableSql(table)} where id = any($1::text[]) returning id${hasImages(table) ? `, ${IMAGES_COLUMN}` : ''})
+        select (select count(*)::int from gone) as removed,
+          ${photos.length ? `array(${photos.join(' union all ')})` : `'{}'::text[]`} as images`,
+      params: [ids],
+    },
   ]);
-  await deleteImages(results.slice(0, photoQueries.length).flatMap(imagesIn));
-  return { removed: results[results.length - 1].length };
+  await deleteImages((result.images as string[]).flatMap((list) => parseImageList(list)));
+  return { removed: Number(result.removed) };
 }
 
 // ── Input validation ────────────────────────────────────────────────────────
@@ -202,7 +253,8 @@ export function handleDataRequest(request: Request): Promise<Response> {
     const db = getDatabase();
     await ensureSchema(db);
 
-    if (request.method === 'GET') return json(200, { ok: true, data: await readAll(db) });
+    // Postgres already built the JSON: put it in the response as is, without parsing it here.
+    if (request.method === 'GET') return jsonText(200, `{"ok":true,"data":${await readAll(db)}}`);
 
     const text = await request.text();
     if (text.length > MAX_BODY_BYTES) throw new HttpError(413, 'Request is too large.', 'request_too_large');

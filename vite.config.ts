@@ -58,18 +58,44 @@ function devApi(): Plugin {
   };
 }
 
+/**
+ * Starts reading the data from a small script at the top of the page, so the request runs while the
+ * browser is still downloading the app's code instead of after it. The app picks up the response
+ * (see `readAll` in src/data/apiBackend.ts).
+ */
+function prefetchData(apiUrl: string): Plugin {
+  // `<` escaped so the URL can't close the script tag.
+  const url = JSON.stringify(apiUrl).replace(/</g, '\\u003c');
+  return {
+    name: 'prefetch-data',
+    transformIndexHtml: () => [
+      {
+        tag: 'script',
+        // First in <head>: a script after the stylesheet <link> would wait for the stylesheet to load.
+        injectTo: 'head-prepend',
+        children: `window.__initialData=fetch(${url},{cache:'no-store'}).catch(function(){return null})`,
+      },
+    ],
+  };
+}
+
 export default defineConfig(({ command, mode }) => {
   // Make server-side settings from .env.local (e.g. DATABASE_URL) visible to the /api routes in `npm run dev`.
   for (const [key, value] of Object.entries(loadEnv(mode, process.cwd(), ''))) process.env[key] ??= value;
   const hasDatabase = Boolean(process.env.DATABASE_URL || process.env.POSTGRES_URL);
+  // Production builds use the /api database. Local dev without DATABASE_URL falls back to demo mode.
+  const defaultBackend = command === 'serve' && !hasDatabase ? 'local' : 'api';
+  // The same choice and URL as src/config.ts makes.
+  const forced = (process.env.VITE_BACKEND ?? '').trim();
+  const usesApi = (forced === 'api' || forced === 'local' ? forced : defaultBackend) === 'api';
+  const apiUrl = (process.env.VITE_API_URL ?? '').trim() || '/api/data';
 
   return {
-    plugins: [react(), devApi()],
+    plugins: [react(), devApi(), usesApi && prefetchData(apiUrl)],
     // Relative asset paths: the build also works from a sub-folder on any static host.
     base: './',
     define: {
-      // Production builds use the /api database. Local dev without DATABASE_URL falls back to demo mode.
-      __DEFAULT_BACKEND__: JSON.stringify(command === 'serve' && !hasDatabase ? 'local' : 'api'),
+      __DEFAULT_BACKEND__: JSON.stringify(defaultBackend),
     },
   };
 });

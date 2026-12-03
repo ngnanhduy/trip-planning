@@ -1,4 +1,6 @@
-import { del, put } from '@vercel/blob';
+// @vercel/blob is loaded only when a photo is saved or deleted: importing it takes ~100 ms, which every
+// cold start of /api/data (mostly reads) would otherwise pay.
+const blob = () => import('@vercel/blob');
 
 /** Where uploaded photos live. */
 export interface ImageStore {
@@ -19,13 +21,16 @@ function isVercelBlobUrl(url: string): boolean {
 /** Vercel Blob. Connected via the project's Storage tab, which sets BLOB_READ_WRITE_TOKEN. */
 const vercelBlobStore: ImageStore = {
   async save(pathname, body, contentType) {
+    const { put } = await blob();
     // The random suffix makes URLs unguessable and avoids name clashes.
-    const blob = await put(pathname, body, { access: 'public', contentType, addRandomSuffix: true });
-    return blob.url;
+    const saved = await put(pathname, body, { access: 'public', contentType, addRandomSuffix: true });
+    return saved.url;
   },
   async remove(urls) {
     const ours = urls.filter(isVercelBlobUrl);
-    if (ours.length) await del(ours);
+    if (!ours.length) return;
+    const { del } = await blob();
+    await del(ours);
   },
 };
 

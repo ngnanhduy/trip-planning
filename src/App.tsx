@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 import { backendMode, config } from './config';
 import { Header } from './components/Header';
+import { Loading } from './components/Loading';
 import { TripList } from './components/TripList';
 import { TripView } from './components/TripView';
 import { useI18n } from './i18n';
 import { useHashRoute } from './lib/hooks';
 import { ConfirmProvider } from './state/confirm';
-import { DataProvider, useData } from './state/DataContext';
+import { DataProvider, useData, useSyncStatus } from './state/DataContext';
 import { ToastProvider } from './state/toast';
 
 function SetupHint() {
@@ -15,12 +16,12 @@ function SetupHint() {
   return <p className="muted small">{t.app.setupHint}</p>;
 }
 
-function Content() {
+/** Before any data: a spinner, or why the first sync failed. */
+function FirstLoad() {
   const { t } = useI18n();
-  const route = useHashRoute();
-  const { loaded, error, refresh } = useData();
+  const { error, refresh } = useSyncStatus();
 
-  if (!loaded && error) {
+  if (error) {
     return (
       <div className="empty">
         <div className="empty-emoji" aria-hidden="true">
@@ -36,15 +37,13 @@ function Content() {
     );
   }
 
-  if (!loaded) {
-    return (
-      <div className="loading">
-        <div className="spinner" aria-hidden="true" />
-        <span className="muted">{t.app.loading}</span>
-      </div>
-    );
-  }
+  return <Loading />;
+}
 
+function Content() {
+  const route = useHashRoute();
+  const { loaded } = useData();
+  if (!loaded) return <FirstLoad />;
   return route.name === 'trip' ? <TripView key={route.id} id={route.id} tab={route.tab} /> : <TripList />;
 }
 

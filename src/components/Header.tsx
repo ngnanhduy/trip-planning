@@ -3,14 +3,14 @@ import { config } from '../config';
 import { LOCALES, useI18n } from '../i18n';
 import { relativeTime } from '../lib/format';
 import { useNow } from '../lib/hooks';
-import { useData } from '../state/DataContext';
+import { useSyncStatus } from '../state/DataContext';
 import { useUserName } from '../state/userName';
 import { Icon } from './Icon';
 import { NameDialog } from './NameDialog';
 
 function SyncButton() {
   const { t } = useI18n();
-  const { syncing, error, lastSynced, refresh } = useData();
+  const { syncing, error, lastSynced, refresh } = useSyncStatus();
   const now = useNow(15_000);
   const label = error
     ? t.header.syncFailed

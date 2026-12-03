@@ -10,6 +10,16 @@ interface ApiResponse<T> {
   code?: string;
 }
 
+declare global {
+  interface Window {
+    /**
+     * The first read of /api/data, started by a script in index.html while the app's code is still
+     * downloading (see vite.config.ts). null if it couldn't reach the server.
+     */
+    __initialData?: Promise<Response | null>;
+  }
+}
+
 /** Talks to this app's own server API (api/data.ts → Postgres, api/upload.ts → Vercel Blob). */
 export class ApiBackend implements Backend {
   readonly mode = 'api' as const;
@@ -20,7 +30,10 @@ export class ApiBackend implements Backend {
   ) {}
 
   async readAll(): Promise<Tables> {
-    const data = await this.call<Partial<Tables>>(this.dataUrl, { method: 'GET' });
+    // The first read uses the request index.html already started; later ones (polling) fetch anew.
+    const early = window.__initialData;
+    window.__initialData = undefined;
+    const data = await this.call<Partial<Tables>>(this.dataUrl, { method: 'GET' }, await early);
     return { ...emptyTables(), ...data };
   }
 
@@ -53,11 +66,12 @@ export class ApiBackend implements Backend {
     });
   }
 
-  private async call<T>(url: string, init: RequestInit): Promise<T> {
+  /** Sends the request, or reads `started`: a response to the same request that is already there. */
+  private async call<T>(url: string, init: RequestInit, started?: Response | null): Promise<T> {
     const t = messages();
     let res: Response;
     try {
-      res = await fetch(url, { ...init, cache: 'no-store' });
+      res = started ?? (await fetch(url, { ...init, cache: 'no-store' }));
     } catch {
       throw new Error(t.network.offline);
     }

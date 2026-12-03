@@ -24,19 +24,35 @@ export class HttpError extends Error {
 }
 
 export function json(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
+  return jsonText(status, JSON.stringify(body));
+}
+
+/** Like json(), for a body that is already JSON text (e.g. built by Postgres). */
+export function jsonText(status: number, text: string): Response {
+  return new Response(text, {
     status,
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
   });
 }
 
-/** Wraps a handler: HttpErrors become their status, anything else a generic 500. */
+/**
+ * Wraps a handler: HttpErrors become their status, anything else a generic 500.
+ * Adds how long the handler took (database, photo storage) as a Server-Timing header: the browser's
+ * network panel shows it under Timing, which tells a slow database apart from a slow network.
+ */
 export async function respond(label: string, fn: () => Promise<Response>): Promise<Response> {
+  const started = performance.now();
+  let response: Response;
   try {
-    return await fn();
+    response = await fn();
   } catch (err) {
-    if (err instanceof HttpError) return json(err.status, { ok: false, error: err.message, code: err.code });
-    console.error(`[${label}]`, err);
-    return json(500, { ok: false, error: 'Something went wrong on the server. Please try again.', code: 'server_error' });
+    if (err instanceof HttpError) {
+      response = json(err.status, { ok: false, error: err.message, code: err.code });
+    } else {
+      console.error(`[${label}]`, err);
+      response = json(500, { ok: false, error: 'Something went wrong on the server. Please try again.', code: 'server_error' });
+    }
   }
+  response.headers.set('Server-Timing', `app;dur=${Math.round(performance.now() - started)}`);
+  return response;
 }

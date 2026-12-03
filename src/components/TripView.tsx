@@ -10,6 +10,7 @@ import { useConfirm } from '../state/confirm';
 import { useData } from '../state/DataContext';
 import { useToast } from '../state/toast';
 import { Icon } from './Icon';
+import { Loading } from './Loading';
 import { PlanCard } from './PlanCard';
 import { PlanForm } from './PlanForm';
 import { DepositsView } from './DepositsView';
@@ -24,7 +25,7 @@ const sumCost = (plans: Plan[]) => plans.reduce((total, p) => total + (p.cost ??
 
 export function TripView({ id, tab }: { id: string; tab: TripTab }) {
   const { t } = useI18n();
-  const { trips, plans, deleteTrip, deletePlan } = useData();
+  const { trips, plans, fromCache, deleteTrip, deletePlan } = useData();
   const toast = useToast();
   const confirm = useConfirm();
   const [filter, setFilter] = useState<CategoryId | 'all'>('all');
@@ -49,6 +50,8 @@ export function TripView({ id, tab }: { id: string; tab: TripTab }) {
   }, [trip, tripPlans, filter]);
 
   if (!trip) {
+    // Not in the last visit's data, e.g. a trip made since then: wait for the sync before saying it's gone.
+    if (fromCache) return <Loading />;
     return (
       <div className="empty">
         <div className="empty-emoji" aria-hidden="true">

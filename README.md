@@ -56,7 +56,7 @@ The first deployment shows "Couldn't load trips / No database is connected". Tha
 1. In the Vercel dashboard, open your project → **Storage** → **Create Database**.
 2. Choose **Supabase** → pick the **Free** plan → create it.
 3. Connect it to the project for all environments. Vercel adds `POSTGRES_URL` (plus a few other `POSTGRES_*` / `SUPABASE_*` variables); the app uses `POSTGRES_URL`.
-4. Put the functions in the same region as the database: **Settings → Functions → Function Region**. For example, Supabase `ap-southeast-1` (Singapore) goes with Vercel `sin1`. Queries through Supabase's pooler run one at a time, so a cross-region setup can make each request take about a second.
+4. Put the functions in the same region as the database: **Settings → Functions → Function Region**. For example, Supabase `ap-southeast-1` (Singapore) goes with Vercel `sin1`; the database's region is in its host name (`aws-0-ap-southeast-1.pooler.supabase.com`). Every round trip to the database crosses that distance, and connecting takes several, so a function on another continent can make a request take a second or more instead of a few milliseconds.
 5. Redeploy so the function picks up the variable: **Deployments → ⋯ → Redeploy**, or run `npx vercel --prod`.
 
 **Already have a Supabase project** (made on supabase.com, not through Vercel)? Link it instead of steps 1–3:
@@ -99,9 +99,10 @@ Browser (React) ──▶ /api/data    (server/dataApi.ts)   ──▶ Supabase 
                 └─▶ /api/upload  (server/uploadApi.ts) ──▶ Vercel Blob         photos
 ```
 
-- [`server/dataApi.ts`](server/dataApi.ts) holds the API: read everything, insert, update, delete. It validates input, uses parameterized SQL only, and creates or updates the tables on startup.
+- [`server/dataApi.ts`](server/dataApi.ts) holds the API: read everything, insert, update, delete. It validates input, uses parameterized SQL only, and creates or updates the tables on startup. Each request is a single SQL statement (one round trip to the database); a function that starts cold adds one quick check that the tables are up to date.
 - The database URL and `BLOB_READ_WRITE_TOKEN` stay on the server; they are never sent to the browser.
 - Deleting a trip deletes its plans (`ON DELETE CASCADE`).
+- **Loading:** `index.html` starts reading the data before the app's code has downloaded. Each browser keeps the data of its last sync, so on later visits the trips show at once while the newest data loads. To see where the time goes, open the browser's network panel → the `/api/data` request → **Timing**: `app` is the time spent in the function, database included. Far above ~50 ms usually means the function and the database are in different regions (step 4 of the deploy).
 - **Photos:** the browser shrinks each photo to at most 1600 px as a JPEG (a 5 MB phone photo becomes roughly 200–600 KB), then uploads it. The server accepts only real JPG/PNG/WebP/GIF files (it checks the bytes) up to 4 MB, and stores at most 6 per plan. A photo removed from a plan, or belonging to a deleted plan or trip, is deleted from storage too.
 
 ### Splitting costs
@@ -186,5 +187,6 @@ src/
   lib/split.ts                  cost splitting: each person's share, deposits, balances, settle-up payments
   state/                        data sync (optimistic updates + polling), toasts, user name
   components/                   UI: trip list, trip view, Deposits and Split costs tabs, forms, photo picker and viewer…
-vite.config.ts                  also serves /api during `npm run dev`
+vite.config.ts                  also serves /api during `npm run dev`, and adds the early data request to index.html
+vercel.json                     long browser caching for the built JS/CSS (their file names change with every build)
 ```
