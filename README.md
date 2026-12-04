@@ -88,7 +88,19 @@ npm run dev
 
 Or paste the values into `.env.local` yourself (see [.env.example](.env.example)). `npm run dev` serves `/api` itself, so you don't need `vercel dev`. In demo mode (no database), photos are stored in the browser.
 
-> Local dev and the live site then share the **same database**. To keep test data separate, create a second Supabase project and put its **Transaction pooler** connection string (port 6543) in `DATABASE_URL` in `.env.local`; `DATABASE_URL` takes priority over `POSTGRES_URL`. In the copied string, replace `[YOUR-PASSWORD]` with the database password, URL-encoding any `/` or `?` in it. `sslmode` is optional: SSL is on by default, except for `localhost`.
+> Local dev and the live site then share the **same database**. To keep test data separate, add `DATABASE_SCHEMA=dev` to `.env.local` (see [e)](#e-a-second-site-with-its-own-data-optional)), or create a second Supabase project and put its **Transaction pooler** connection string (port 6543) in `DATABASE_URL` in `.env.local`; `DATABASE_URL` takes priority over `POSTGRES_URL`. In the copied string, replace `[YOUR-PASSWORD]` with the database password, URL-encoding any `/` or `?` in it. `sslmode` is optional: SSL is on by default, except for `localhost`.
+
+### e) A second site with its own data (optional)
+
+Several deployments can share one Supabase database and still keep their trips apart: each one keeps its tables in its own Postgres **schema**, picked by `DATABASE_SCHEMA`. Without it, the tables live in `public`, so the first site needs no change.
+
+1. In https://vercel.com/new, import the **same GitHub repo** again as a new project. Don't just add the new domain to the existing project: settings belong to a project, so both domains would share the same data.
+2. Link the same Supabase project to the new Vercel project (Supabase → **Integrations** → **Vercel** → **Add new project connection**), as in b). Set the **Function Region** too.
+3. In the new project's **Settings → Environment Variables**, add `DATABASE_SCHEMA` with a name of your own, e.g. `site2` (lowercase letters, digits and `_`), for **Production** and **Preview**.
+4. Connect a Blob store, as in c). A new store keeps the photos apart too. Sharing the existing one also works: photo URLs are unique, and each site only deletes the photos its own plans point to.
+5. Add your domain under **Settings → Domains**, and redeploy.
+
+The first visit creates the schema and its tables. In the Supabase **Table Editor**, pick the schema from the drop-down above the table list to see that site's data. Changing `DATABASE_SCHEMA` later doesn't move any data: the site starts from an empty schema.
 
 ---
 
@@ -131,6 +143,7 @@ You can browse or edit the data in the Supabase dashboard (**Table Editor** / **
 |---|---|---|
 | `POSTGRES_URL` | server | Postgres connection string (set by the Vercel ↔ Supabase integration) |
 | `DATABASE_URL` | server | Optional: a connection string you set yourself; used instead of `POSTGRES_URL` |
+| `DATABASE_SCHEMA` | server | Optional: the Postgres schema for this site's tables, so several sites can share one database (default: `public`). See [e)](#e-a-second-site-with-its-own-data-optional) |
 | `BLOB_READ_WRITE_TOKEN` | server | Photo storage access (set when you connect a Vercel Blob store) |
 | `VITE_APP_TITLE` | build | Title in the header and browser tab, the same in every language (default: translated, `Lịch trình Đà Lạt` / `Đà Lạt Trip Planner`) |
 | `VITE_CURRENCY` | build | Any ISO currency code (default `VND`) |
